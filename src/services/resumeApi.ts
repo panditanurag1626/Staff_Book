@@ -168,15 +168,12 @@ export async function getJsonResume(uploadId: string): Promise<Record<string, un
   return data?.data ?? data;
 }
 
-/** Direct axios for local API routes (bypasses /resume-api proxy) */
-const directApi = axios.create({ baseURL: '/api', timeout: 30000 });
-
 /** GET /api/templates — list all templates (paginated) */
 export async function getTemplates(
   page = 1,
   limit = 12,
 ): Promise<TemplatesResponse> {
-  const { data } = await directApi.get('/templates', {
+  const { data } = await resumeApiClient.get('/api/templates', {
     params: { page, limit },
   });
   const payload = data?.data ?? data;
@@ -187,13 +184,13 @@ export async function getTemplates(
 
 /** GET /api/templates/{id} — get a single template by id */
 export async function getTemplate(id: number | string): Promise<ResumeTemplate> {
-  const { data } = await directApi.get(`/templates/${id}`);
+  const { data } = await resumeApiClient.get(`/api/templates/${id}`);
   return data?.data ?? data;
 }
 
 /** GET /api/templates/categories — list available template categories */
 export async function getTemplateCategories(): Promise<string[]> {
-  const { data } = await directApi.get('/templates/categories');
+  const { data } = await resumeApiClient.get('/api/templates/categories');
   const cat = data?.data ?? data;
   return Array.isArray(cat) ? cat : [];
 }
@@ -203,8 +200,8 @@ export async function renderTemplateHtml(
   templateId: number | string,
   body: Record<string, unknown>,
 ): Promise<string> {
-  const { data } = await directApi.post(
-    `/templates/${templateId}/render`,
+  const { data } = await resumeApiClient.post(
+    `/api/templates/${templateId}/render`,
     body,
   );
   const html = data?.data?.html ?? data?.html ?? (typeof data === 'string' ? data : null);
@@ -217,8 +214,8 @@ export async function renderTemplate(
   templateId: number | string,
   body: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { data } = await directApi.post(
-    `/templates/${templateId}/render`,
+  const { data } = await resumeApiClient.post(
+    `/api/templates/${templateId}/render`,
     body,
   );
   return data?.data ?? data;
@@ -228,7 +225,7 @@ export async function renderTemplate(
 export async function analyzeAts(
   body: Record<string, unknown>,
 ): Promise<AtsScore | null> {
-  const { data } = await directApi.post('/ats-analyze', body);
+  const { data } = await resumeApiClient.post('/api/ats-analyze', body);
   return (data?.data as AtsScore) ?? null;
 }
 
