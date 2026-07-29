@@ -1,11 +1,13 @@
-
-import React, { useRef, useState, useEffect } from 'react';
-import { FiUpload, FiLoader, FiRefreshCw } from 'react-icons/fi';
+import React, { useRef, useState, useCallback } from 'react';
+import { FiUpload, FiRefreshCw } from 'react-icons/fi';
 import { THEME } from '../../styles/theme';
 import Card from '../shared/Card';
-import { resumeApiClient } from '@/services/resumeApi';
 import { useAuth } from '@/context/AuthContext';
+import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
+import axios from 'axios';
+import { extractPdfTextClient } from '@/lib/pdf/clientExtract';
+import AIModalProcessing from './AIModalProcessing';
 
 const UPLOAD_TIMEOUT = 120_000;
 
@@ -15,65 +17,56 @@ interface UploadResumeCardProps {
 
 const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const lastFileRef = useRef<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
   const [failedFile, setFailedFile] = useState<File | null>(null);
+  const [showModal, setShowModal] = useState(false);
+  const [uploadFileName, setUploadFileName] = useState('');
+  const uploadResolvedRef = useRef(false);
+  const pendingUploadIdRef = useRef<string | null>(null);
   const { user } = useAuth();
+  const router = useRouter();
 
-  useEffect(() => {
-    if (!isUploading) {
-      setElapsed(0);
-      return;
-    }
-    const id = setInterval(() => setElapsed((s) => s + 1), 1000);
-    return () => clearInterval(id);
-  }, [isUploading]);
-
-  const handleCardClick = (e: any) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (onClick) {
-      onClick();
-      return;
-    }
-    if (!isUploading) {
-      fileInputRef.current?.click();
-    }
-  };
-
-  const navigateToBuilder = (uploadId: string | number) => {
+  const navigateToBuilder = useCallback((uploadId: string | number) => {
     const params = new URLSearchParams(window.location.search);
     params.set('resumeTab', 'builder');
     params.set('upload_id', uploadId.toString());
-    window.location.href = `${window.location.pathname}?${params.toString()}`;
-  };
+    router.push(`${window.location.pathname}?${params.toString()}`);
+  }, [router]);
 
   const doUpload = async (file: File) => {
-    const validTypes = [
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'text/plain',
-      'image/png',
-      'image/jpeg',
-    ];
+    const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain', 'image/png', 'image/jpeg'];
     if (!validTypes.includes(file.type)) {
-      toast.error('Accepted formats: PDF, DOCX, TXT, PNG, JPG');
+      toast.error('Please upload a PDF, DOCX, TXT, PNG, or JPG file.');
       return;
     }
 
-    try {
-      setIsUploading(true);
-      setFailedFile(null);
-      lastFileRef.current = file;
+    setIsUploading(true);
+    setFailedFile(null);
+    setUploadFileName(file.name);
+    setShowModal(true);
+    uploadResolvedRef.current = false;
+    pendingUploadIdRef.current = null;
 
+    try {
       const formData = new FormData();
       formData.append("file", file);
 
-      const { data } = await resumeApiClient.post("/api/upload-resume", formData, { timeout: UPLOAD_TIMEOUT });
+      if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+        try {
+          const extractedText = await extractPdfTextClient(file);
+          if (extractedText && extractedText.trim().length > 10) {
+            formData.append("extractedText", extractedText);
+          }
+        } catch (e) {
+          console.warn("Client-side PDF extraction failed, falling back to server:", e);
+        }
+      }
 
-      if (data.ok && data.resume) {
-        const parsedData = data.resume;
+      const { data } = await axios.post("/api/upload-resume", formData, { timeout: UPLOAD_TIMEOUT });
+
+      if (data.status === 200 && data.data) {
+        const parsedData = data.data;
+        const idBase = Date.now().toString();
         const resumeDataForBuilder = {
           personalInfo: {
             fullName: parsedData.basics?.name || "",
@@ -81,11 +74,12 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
             phone: parsedData.basics?.phone || "",
             location: (typeof parsedData.basics?.location === 'object' ? parsedData.basics.location.city || parsedData.basics.location.address : parsedData.basics?.location) || "",
             linkedin: parsedData.basics?.profiles?.find((p: any) => p.network?.toLowerCase() === 'linkedin')?.url || "",
+            github: parsedData.basics?.profiles?.find((p: any) => p.network?.toLowerCase() === 'github')?.url || "",
             portfolio: parsedData.basics?.url || ""
           },
           summary: parsedData.basics?.summary || "",
           experience: (parsedData.work || []).map((exp: any) => ({
-            id: Date.now().toString() + Math.random().toString(),
+            id: `${idBase}_exp_${Math.random().toString(36).slice(2, 8)}`,
             title: exp.position || "",
             company: exp.name || "",
             location: exp.location || "",
@@ -95,7 +89,7 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
             description: Array.isArray(exp.highlights) ? exp.highlights.join('\n') : exp.summary || ""
           })),
           education: (parsedData.education || []).map((edu: any) => ({
-            id: Date.now().toString() + Math.random().toString(),
+            id: `${idBase}_edu_${Math.random().toString(36).slice(2, 8)}`,
             degree: edu.studyType || edu.degree || "",
             institution: edu.institution || "",
             location: edu.location || "",
@@ -103,37 +97,103 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
             gpa: edu.score || ""
           })),
           skills: parsedData.skills?.[0]?.keywords || (Array.isArray(parsedData.skills) ? parsedData.skills.map((s: any) => s.name || s) : []),
+          projects: (parsedData.projects || []).map((proj: any) => ({
+            id: `${idBase}_proj_${Math.random().toString(36).slice(2, 8)}`,
+            name: proj.name || proj.title || "",
+            description: proj.description || proj.summary || "",
+            highlights: Array.isArray(proj.highlights) ? proj.highlights : [],
+            startDate: proj.startDate || proj.start_date || "",
+            endDate: proj.endDate || proj.end_date || "",
+            technologies: Array.isArray(proj.technologies) ? proj.technologies : [],
+            url: proj.url || ""
+          })),
           certifications: (parsedData.certificates || []).map((cert: any) => ({
-            id: Date.now().toString() + Math.random().toString(),
+            id: `${idBase}_cert_${Math.random().toString(36).slice(2, 8)}`,
             name: cert.name || "",
             issuer: cert.issuer || "",
             date: cert.date || ""
           }))
         };
 
+        const basics = parsedData.basics || {};
+        const profiles = basics.profiles || [];
+        const findProfile = (name: string) => profiles.find((p: any) => p.network?.toLowerCase() === name);
+        const groupedData = {
+          personal_information: {
+            full_name: basics.name || "",
+            email: basics.email || "",
+            phone: basics.phone || "",
+            location: typeof basics.location === 'object' ? (basics.location.city || basics.location.address || '') : (basics.location || ""),
+            linkedin_profile: findProfile('linkedin')?.url || null,
+            github_profile: findProfile('github')?.url || null,
+            portfolio_website: basics.url || null
+          },
+          professional_summary: basics.summary || "",
+          work_experience: (parsedData.work || []).map((w: any) => ({
+            job_title: w.position || '',
+            company: w.name || '',
+            location: w.location || 'Remote',
+            duration: `${w.startDate || ''} - ${w.endDate || 'Present'}`,
+            start_date: w.startDate || '',
+            end_date: w.endDate || 'Present',
+            responsibilities: w.highlights || (w.summary ? [w.summary] : [])
+          })),
+          education: (parsedData.education || []).map((e: any) => ({
+            degree: e.studyType || e.degree || '',
+            major: e.area || null,
+            institution: e.institution || '',
+            location: e.location || '',
+            start_year: e.startDate || null,
+            end_year: e.endDate || null,
+            grade: e.score || null
+          })),
+          projects: parsedData.projects || [],
+          hobbies: Array.isArray(parsedData.interests) ? parsedData.interests.map((i: any) => i.name || '') : [],
+          skills: parsedData.skills?.flatMap?.((s: any) => s.keywords || [s.name]) || [],
+          certifications: (parsedData.certificates || []).map((c: any) => ({
+            name: c.name || '',
+            issuing_organization: c.issuer || '',
+            date_obtained: c.date || ''
+          })),
+          additional_info: {
+            technical_skills: parsedData.skills?.flatMap?.((s: any) => s.keywords || [s.name]) || [],
+            soft_skills: [],
+            languages: Array.isArray(parsedData.languages) ? parsedData.languages.map((l: any) => l.language || l.name || '') : [],
+            achievements: (parsedData.awards || []).map((a: any) => a.title || ''),
+            awards: (parsedData.awards || []).map((a: any) => a.title || ''),
+            github_url: findProfile('github')?.url || '',
+            years_of_experience: 0,
+            inferred_job_title: (parsedData.work?.[0]?.position || '')
+          },
+          parsing_info: { accuracy: 100, label: 'high' }
+        };
+
         const uploadId = data.upload_id || Date.now().toString();
         localStorage.setItem(`parsedResumeData_${uploadId}`, JSON.stringify(resumeDataForBuilder));
-        localStorage.setItem(`rawResumeData_${uploadId}`, JSON.stringify(data));
+        localStorage.setItem(`rawResumeData_${uploadId}`, JSON.stringify({ data: groupedData }));
         if (data.ats_scores) {
           localStorage.setItem(`atsScores_${uploadId}`, JSON.stringify(data.ats_scores));
         }
-        toast.success('Resume parsed successfully!');
-        navigateToBuilder(uploadId);
+
+        pendingUploadIdRef.current = uploadId;
+        uploadResolvedRef.current = true;
       } else {
         throw new Error(data.message || "Failed to parse resume");
       }
     } catch (error: any) {
       console.error("=== Resume Upload Error ===");
       console.error("Message:", error.message);
+      setShowModal(false);
       setFailedFile(file);
       const sampleId = 'sample_' + Date.now();
-      const fileName = file.name.replace(/\.(pdf|docx|txt|png|jpg|jpeg)$/i, '');
+      const fileName = file.name.replace(/\.(pdf|docx|txt|png|jpe?g)$/i, '');
       const sampleData = {
-        personalInfo: { fullName: fileName, email: '', phone: '', location: '', linkedin: '', portfolio: '' },
+        personalInfo: { fullName: fileName, email: '', phone: '', location: '', linkedin: '', github: '', portfolio: '' },
         summary: '',
         experience: [],
         education: [],
         skills: [],
+        projects: [],
         certifications: [],
       };
       localStorage.setItem(`parsedResumeData_${sampleId}`, JSON.stringify(sampleData));
@@ -147,6 +207,16 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
     }
   };
 
+  const handleModalComplete = useCallback(() => {
+    setShowModal(false);
+    setUploadFileName('');
+    const id = pendingUploadIdRef.current;
+    if (id) {
+      pendingUploadIdRef.current = null;
+      navigateToBuilder(id);
+    }
+  }, [navigateToBuilder]);
+
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -159,32 +229,27 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
     }
   };
 
+  const handleCardClick = (e: any) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isUploading && !showModal) {
+      fileInputRef.current?.click();
+    }
+  };
+
   return (
     <>
       <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" className="hidden" />
       <Card
-        className={`h-full min-h-[160px] md:min-h-[200px] border-2 border-dashed border-gray-300 hover:border-purple-400 bg-gray-50 hover:bg-white transition-all duration-300 group flex flex-col items-center justify-center gap-4 ${isUploading ? 'cursor-wait opacity-75' : 'cursor-pointer'}`}
+        className={`h-full min-h-[160px] md:min-h-[200px] border-2 border-dashed transition-all duration-300 group flex flex-col items-center justify-center gap-4 ${
+          failedFile
+            ? 'border-red-300 bg-red-50 cursor-pointer'
+            : 'border-gray-300 hover:border-purple-400 bg-gray-50 hover:bg-white cursor-pointer'
+        }`}
         noPadding
-        onClick={(e) => handleCardClick(e)}
+        onClick={handleCardClick}
       >
-        {isUploading ? (
-          <>
-            <div className="w-12 h-12 md:w-16 md:h-16 rounded-full bg-purple-50 flex items-center justify-center shadow-sm">
-              <FiLoader size={24} className="md:w-8 md:h-8 text-purple-600 animate-spin" />
-            </div>
-            <div className="text-center px-4">
-              <h3 className={`${THEME.components.typography.cardTitle} text-purple-600`}>Analyzing Resume...</h3>
-              <p className={`${THEME.components.typography.meta} mt-1 text-purple-500`}>
-                AI is extracting data{elapsed > 0 && ` (${elapsed}s)`}
-              </p>
-              {elapsed > 30 && (
-                <p className="text-[11px] text-amber-500 mt-2 font-medium">
-                  This is taking longer than usual. The server may be busy.
-                </p>
-              )}
-            </div>
-          </>
-        ) : failedFile ? (
+        {failedFile ? (
           <>
             <div className="w-12 h-12 md:w-16 md:h-16 rounded-full bg-red-50 flex items-center justify-center shadow-sm">
               <FiUpload size={24} className="md:w-8 md:h-8 text-red-400" />
@@ -204,11 +269,17 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
             </div>
             <div className="text-center px-4">
               <h3 className={`${THEME.components.typography.cardTitle} text-gray-500 group-hover:text-purple-600 transition-colors duration-300`}>Upload Resume</h3>
-              <p className={`${THEME.components.typography.meta} mt-1`}>Upload your existing PDF, DOCX, TXT, PNG or JPG file</p>
+              <p className={`${THEME.components.typography.meta} mt-1`}>Upload your existing PDF or Docx file</p>
             </div>
           </>
         )}
       </Card>
+
+      <AIModalProcessing
+        isOpen={showModal}
+        fileName={uploadFileName}
+        onComplete={handleModalComplete}
+      />
     </>
   );
 };

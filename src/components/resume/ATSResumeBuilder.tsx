@@ -60,6 +60,7 @@ interface ResumeData {
     phone: string;
     location: string;
     linkedin: string;
+    github: string;
     portfolio: string;
   };
   summary: string;
@@ -87,6 +88,16 @@ interface ResumeData {
     name: string;
     issuer: string;
     date: string;
+  }>;
+  projects: Array<{
+    id: string;
+    name: string;
+    description: string;
+    highlights: string[];
+    startDate: string;
+    endDate: string;
+    technologies: string[];
+    url: string;
   }>;
 }
 
@@ -146,6 +157,7 @@ export default function ATSResumeBuilder() {
       phone: "",
       location: "",
       linkedin: "",
+      github: "",
       portfolio: "",
     },
     summary: "",
@@ -153,6 +165,7 @@ export default function ATSResumeBuilder() {
     education: [],
     skills: [],
     certifications: [],
+    projects: [],
   });
 
   // JD Match state
@@ -204,6 +217,7 @@ export default function ATSResumeBuilder() {
     }
 
     const safeArray = (arr: any[] | undefined | null): any[] => Array.isArray(arr) ? arr : [];
+    const cleanText = (text: string) => (text ?? '').replace(/\/\/.*$/gm, '').replace(/\bundefined\b/gi, '').replace(/\s{2,}/g, ' ').trim();
 
     const mapStateToData = () => ({
       personal_information: {
@@ -212,9 +226,10 @@ export default function ATSResumeBuilder() {
         phone: dataToUse.personalInfo?.phone ?? "",
         location: dataToUse.personalInfo?.location ?? "",
         linkedin_profile: dataToUse.personalInfo?.linkedin || null,
+        github_profile: dataToUse.personalInfo?.github || null,
         portfolio_website: dataToUse.personalInfo?.portfolio || null
       },
-      professional_summary: dataToUse.summary ?? "",
+      professional_summary: cleanText(dataToUse.summary ?? ""),
       work_experience: safeArray(dataToUse.experience).map((exp: any) => ({
         job_title: exp.title ?? "",
         company: exp.company ?? "",
@@ -222,7 +237,7 @@ export default function ATSResumeBuilder() {
         duration: `${exp.startDate ?? ""} - ${exp.current ? 'Present' : (exp.endDate ?? "")}`,
         start_date: exp.startDate ?? "",
         end_date: exp.current ? 'Present' : (exp.endDate ?? ""),
-        responsibilities: exp.description ? exp.description.split('\n').filter(Boolean) : []
+        responsibilities: exp.description ? cleanText(exp.description).split('\n').filter(Boolean) : []
       })),
       education: safeArray(dataToUse.education).map((edu: any) => ({
         degree: edu.degree ?? "",
@@ -233,7 +248,16 @@ export default function ATSResumeBuilder() {
         end_year: edu.graduationDate ?? "",
         grade: edu.gpa || null
       })),
-      projects: baseRawData?.data?.projects || [],
+      projects: safeArray(dataToUse.projects).map((proj: any) => ({
+        name: proj.name ?? "",
+        title: proj.name ?? "",
+        description: cleanText(proj.description ?? ""),
+        highlights: safeArray(proj.highlights),
+        start_date: proj.startDate ?? "",
+        end_date: proj.endDate ?? "",
+        technologies: safeArray(proj.technologies),
+        url: proj.url ?? "",
+      })),
       hobbies: baseRawData?.data?.hobbies || [],
       skills: safeArray(dataToUse.skills),
       certifications: safeArray(dataToUse.certifications).map((cert: any) => ({
@@ -241,14 +265,9 @@ export default function ATSResumeBuilder() {
         issuing_organization: cert.issuer ?? "",
         date_obtained: cert.date ?? ""
       })),
-      additional_info: baseRawData?.data?.additional_info || {
-        technical_skills: [],
-        soft_skills: [],
-        languages: [],
-        achievements: [],
-        awards: [],
-        github_url: null,
-        years_of_experience: 0,
+      additional_info: {
+        ...(baseRawData?.data?.additional_info || {}),
+        github_url: dataToUse.personalInfo?.github || null,
         inferred_job_title: safeArray(dataToUse.experience)[0]?.title || ""
       },
       parsing_info: baseRawData?.data?.parsing_info || {
@@ -281,25 +300,33 @@ export default function ATSResumeBuilder() {
     setIsSaving(true);
     try {
       const parsedDataPayload = generateParsedDataPayload(initialData);
-      const payload = {
+      const storageKey = uploadId || resumeId || `autosave_${Date.now()}`;
+      localStorage.setItem(`resume_builder_data_${storageKey}`, JSON.stringify(parsedDataPayload));
+      localStorage.setItem(`resume_builder_meta_${storageKey}`, JSON.stringify({
         title: initialData.personalInfo.fullName ? `${initialData.personalInfo.fullName}'s Resume` : "My Resume",
-        parsed_data: JSON.stringify(parsedDataPayload),
-        template_data: JSON.stringify({}),
-        status: 1
-      };
+        savedAt: new Date().toISOString(),
+      }));
 
-      const response = await apiClient.post("resume-builders/add-resume-builder", payload);
-      if (response.data) {
-        toast.success("Resume saved automatically!");
-        const newId = response.data?.data?.resume_builder?.id || response.data?.data?.id || response.data?.id;
-        if (newId) {
-          setBuilderId(newId);
-          updateUrlWithId(newId);
+      try {
+        const payload = {
+          title: initialData.personalInfo.fullName ? `${initialData.personalInfo.fullName}'s Resume` : "My Resume",
+          parsed_data: JSON.stringify(parsedDataPayload),
+          template_data: JSON.stringify({}),
+          status: 1
+        };
+        const response = await apiClient.post("resume-builders/add-resume-builder", payload);
+        if (response.data) {
+          const newId = response.data?.data?.resume_builder?.id || response.data?.data?.id || response.data?.id;
+          if (newId) {
+            setBuilderId(newId);
+            updateUrlWithId(newId);
+          }
         }
-      }
+      } catch { /* backend unavailable, localStorage saved already */ }
+
+      toast.success("Resume saved locally!");
     } catch (error) {
       console.error("Auto-save failed", error);
-      toast.error("Failed to auto-save resume");
     } finally {
       setIsSaving(false);
     }
@@ -312,6 +339,12 @@ export default function ATSResumeBuilder() {
       const storageKey = uploadId || resumeId || 'new';
       const templateInfo = templateId ? { id: templateId, savedAt: new Date().toISOString() } : {};
       localStorage.setItem(`selectedTemplate_${storageKey}`, JSON.stringify(templateInfo));
+      localStorage.setItem(`resume_builder_data_${storageKey}`, JSON.stringify(parsedDataPayload));
+      localStorage.setItem(`resume_builder_meta_${storageKey}`, JSON.stringify({
+        title: resumeData.personalInfo.fullName ? `${resumeData.personalInfo.fullName}'s Resume` : "My Resume",
+        savedAt: new Date().toISOString(),
+      }));
+
       const payload = {
         title: resumeData.personalInfo.fullName ? `${resumeData.personalInfo.fullName}'s Resume` : "My Resume",
         parsed_data: JSON.stringify(parsedDataPayload),
@@ -321,23 +354,29 @@ export default function ATSResumeBuilder() {
 
       const idToUpdate = builderId || resumeId;
 
-      if (idToUpdate) {
-        const updatePayload = { ...payload, id: idToUpdate };
-        const response = await apiClient.post("resume-builders/update-resume-builder", updatePayload);
-        if (response.data) {
-          toast.success("Resume updated successfully!");
-        }
-      } else {
-        const response = await apiClient.post("resume-builders/add-resume-builder", payload);
-        if (response.data) {
-          toast.success("Resume saved successfully!");
-          const newId = response.data?.data?.resume_builder?.id || response.data?.data?.id || response.data?.id;
-          if (newId) {
-            setBuilderId(newId);
-            updateUrlWithId(newId);
+      try {
+        if (idToUpdate) {
+          const updatePayload = { ...payload, id: idToUpdate };
+          const response = await apiClient.post("resume-builders/update-resume-builder", updatePayload);
+          if (response.data) {
+            toast.success("Resume updated successfully!");
+            return;
+          }
+        } else {
+          const response = await apiClient.post("resume-builders/add-resume-builder", payload);
+          if (response.data) {
+            const newId = response.data?.data?.resume_builder?.id || response.data?.data?.id || response.data?.id;
+            if (newId) {
+              setBuilderId(newId);
+              updateUrlWithId(newId);
+            }
+            toast.success("Resume saved successfully!");
+            return;
           }
         }
-      }
+      } catch { /* backend unavailable */ }
+
+      toast.success("Resume saved locally!");
     } catch (error) {
       console.error("Failed to save resume", error);
       toast.error("Failed to save resume");
@@ -380,7 +419,7 @@ export default function ATSResumeBuilder() {
     }
 
     try {
-      await downloadTemplatePdf(templateId, { data: getGroupedData() }, filename);
+      await downloadTemplatePdf(templateId, { data: toJsonResumeFormat(getGroupedData()) }, filename);
       toast.success("Resume downloaded!", { id: toastId });
     } catch (err) {
       // Server-side download unavailable — fall back to browser print dialog
@@ -399,7 +438,7 @@ export default function ATSResumeBuilder() {
       return;
     }
     try {
-      const html = await fetchTemplateHtml(templateId, getGroupedData());
+      const html = await fetchTemplateHtml(templateId, toJsonResumeFormat(getGroupedData()));
       if (!openHtmlWindow(html)) {
         toast("Pop-up blocked.", { icon: "📄" });
       }
@@ -409,38 +448,31 @@ export default function ATSResumeBuilder() {
     }
   };
 
-  const escHtml = (s: string) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const escHtml = (s: string) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
-  const openResumeWindow = () => {
-    if (typeof window === 'undefined') return;
-    const p = resumeData.personalInfo || {} as any;
-    const win = window.open('', '_blank');
-    if (!win) { toast.error("Pop-up blocked"); return; }
+    const openResumeWindow = () => {
+      if (typeof window === 'undefined') return;
+      const p = resumeData.personalInfo || {} as any;
+      const win = window.open('', '_blank', 'width=850,height=1100,scrollbars=yes');
+      if (!win) { toast.error("Pop-up blocked"); return; }
 
-    // Try to read projects from localStorage (same key ResumePreview uses).
-    let rawProjects: any[] = [];
-    try {
-      const id = new URLSearchParams(window.location.search).get('upload_id');
-      if (id) {
-        const raw = localStorage.getItem('rawResumeData_' + id);
-        if (raw) rawProjects = JSON.parse(raw)?.data?.projects || [];
-      }
-    } catch { /* ignore */ }
-
-    const sectionHtml = (label: string, content: string) => content ? `<div style="margin-bottom:14px"><h2 style="font-size:13px;font-weight:700;color:#374151;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid #7c3aed;padding-bottom:4px;margin-bottom:6px">${label}</h2>${content}</div>` : '';
+      const sectionHtml = (label: string, content: string) => content ? `<div style="margin-bottom:14px"><h2 style="font-size:13px;font-weight:700;color:#374151;text-transform:uppercase;letter-spacing:.5px;margin:0 0 2px">${label}</h2><hr style="border:none;border-top:2px solid #374151;margin:0 0 8px">${content}</div>` : '';
     const contactHtml = [p.email, p.phone, p.location].filter(Boolean).join(' &nbsp;|&nbsp; ');
     const linkedinHtml = p.linkedin ? `<div>${escHtml(p.linkedin)}</div>` : '';
+    const portfolioHtml = p.portfolio ? `<div>${escHtml(p.portfolio)}</div>` : '';
+    const githubHtml = p.github ? `<div>${escHtml(p.github)}</div>` : '';
     const summaryHtml = resumeData.summary ? `<p style="font-size:13px;color:#4b5563;line-height:1.6;margin:0">${escHtml(resumeData.summary)}</p>` : '';
-    const expHtml = (resumeData.experience || []).map(e => e?.title || e?.company ? `<div style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(e.title || '')}</div><div style="color:#6b7280;font-size:12px">${[e.company, e.startDate ? `${e.startDate} – ${e.current ? 'Present' : e.endDate || ''}` : ''].filter(Boolean).join(' · ')}</div>${e.description ? `<div style="font-size:12px;color:#4b5563;margin-top:2px;line-height:1.5">${escHtml(e.description)}</div>` : ''}</div>` : '').filter(Boolean).join('');
+    const fmtDesc = (text: string) => text.replace(/\/\/.*$/gm, '').replace(/\bundefined\b/gi, '').replace(/\s{2,}/g, ' ').split('\n').filter(Boolean).map((l: string) => `<div style="font-size:12px;color:#4b5563;line-height:1.5">${escHtml(l.replace(/^[-•*]\s*/, ''))}</div>`).join('');
+    const expHtml = (resumeData.experience || []).map(e => e?.title || e?.company ? `<div style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(e.title || '')}</div><div style="color:#6b7280;font-size:12px">${[e.company, e.startDate ? `${e.startDate} – ${e.current ? 'Present' : e.endDate || ''}` : ''].filter(Boolean).join(' · ')}</div>${e.description ? fmtDesc(e.description) : ''}</div>` : '').filter(Boolean).join('');
     const eduHtml = (resumeData.education || []).map(e => e?.degree || e?.institution ? `<div style="margin-bottom:4px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(e.degree || '')}</div><div style="color:#6b7280;font-size:12px">${[e.institution, e.graduationDate].filter(Boolean).join(' · ')}${e.gpa ? ` · <span style="font-weight:500">GPA: ${escHtml(e.gpa)}</span>` : ''}</div></div>` : '').filter(Boolean).join('');
     const skillsHtml = (resumeData.skills || []).length ? resumeData.skills.map(s => escHtml(s)).join(' &middot; ') : '';
-    const projHtml = rawProjects.map((pr: any) => pr.name || pr.title ? `<div style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(pr.name || pr.title)}</div><div style="color:#6b7280;font-size:12px">${[pr.start_date, pr.end_date || 'Present'].filter(Boolean).join(' – ')}</div>${pr.description ? `<div style="font-size:12px;color:#4b5563;margin-top:2px;line-height:1.5">${escHtml(pr.description)}</div>` : ''}${(pr.highlights||[]).length ? pr.highlights.map((h: string) => `<div style="font-size:11px;color:#555;margin:1px 0 1px 16px">– ${escHtml(h)}</div>`).join('') : ''}</div>` : '').filter(Boolean).join('');
+    const projHtml = (resumeData.projects || []).map((pr: any) => pr.name ? `<div style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(pr.name)}</div><div style="color:#6b7280;font-size:12px">${[pr.startDate, pr.endDate || 'Present'].filter(Boolean).join(' – ')}</div>${(pr.technologies || []).length ? `<div style="font-size:10px;color:#7c3aed;margin-top:1px">${pr.technologies.map(escHtml).join(' · ')}</div>` : ''}${pr.description ? fmtDesc(pr.description) : ''}${(pr.highlights || []).length ? pr.highlights.map((h: string) => `<div style="font-size:11px;color:#555;margin:1px 0 1px 16px">– ${escHtml(h)}</div>`).join('') : ''}</div>` : '').filter(Boolean).join('');
     const certHtml = (resumeData.certifications || []).map(c => c.name ? `<div style="margin-bottom:4px;font-size:12px"><strong>${escHtml(c.name)}</strong>${c.issuer ? ' — '+escHtml(c.issuer) : ''}${c.date ? ' · '+c.date : ''}</div>` : '').filter(Boolean).join('');
     const hasData = p.fullName || contactHtml || summaryHtml || expHtml || eduHtml || skillsHtml || projHtml || certHtml;
     const bodyContent = hasData
-      ? `<div class="page"><div class="header"><h1>${escHtml(p.fullName || '')}</h1>${resumeData.experience?.[0]?.title ? `<div class="title">${escHtml(resumeData.experience[0].title)}</div>` : ''}${contactHtml ? `<div class="contact">${contactHtml}</div>` : ''}${linkedinHtml ? `<div class="contact" style="margin-top:2px">${linkedinHtml}</div>` : ''}</div>${sectionHtml('Professional Summary', summaryHtml)}${sectionHtml('Experience', expHtml)}${sectionHtml('Education', eduHtml)}${sectionHtml('Skills', skillsHtml)}${sectionHtml('Projects', projHtml)}${sectionHtml('Certifications', certHtml)}</div>`
+      ? `<div class="page"><div class="header"><h1>${escHtml(p.fullName || '')}</h1>${resumeData.experience?.[0]?.title ? `<div class="title">${escHtml(resumeData.experience[0].title)}</div>` : ''}${contactHtml ? `<div class="contact">${contactHtml}</div>` : ''}${linkedinHtml ? `<div class="contact" style="margin-top:2px">${linkedinHtml}</div>` : ''}${portfolioHtml ? `<div class="contact" style="margin-top:2px">${portfolioHtml}</div>` : ''}${githubHtml ? `<div class="contact" style="margin-top:2px">${githubHtml}</div>` : ''}</div>${sectionHtml('Professional Summary', summaryHtml)}${sectionHtml('Experience', expHtml)}${sectionHtml('Education', eduHtml)}${sectionHtml('Skills', skillsHtml)}${sectionHtml('Projects', projHtml)}${sectionHtml('Certifications', certHtml)}</div>`
       : `<div class="page" style="text-align:center;padding:80px 48px"><div style="font-size:48px;margin-bottom:16px">📄</div><h2 style="color:#374151;margin-bottom:8px">No Resume Data</h2><p style="color:#6b7280;font-size:14px;line-height:1.6">Fill in your details in the Resume Builder and click <strong>Save</strong>.<br>Then open the preview again to see your completed resume.</p></div>`;
-    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(p.fullName || '')} - Preview</title><style>@page{size:A4;margin:15mm}*{margin:0;padding:0;box-sizing:border-box}body{font-family:Inter,Segoe UI,sans-serif;background:#f3f4f6;display:flex;justify-content:center;padding:40px 16px}@media print{body{background:#fff;padding:0}}@media screen{.page{max-width:800px;width:100%;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.1);padding:40px 48px;border-radius:4px}}.header{margin-bottom:20px}.header h1{font-size:26px;font-weight:700;color:#111827;margin:0;line-height:1.2}.header .title{font-size:14px;color:#6b7280;margin-top:2px}.header .contact{font-size:13px;color:#6b7280;margin-top:4px}</style></head><body>${bodyContent}</body></html>`;
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(p.fullName || '')} - Resume</title><style>@page{size:A4;margin:0}*{margin:0;padding:0;box-sizing:border-box}body{font-family:Inter,Segoe UI,sans-serif;background:#f3f4f6;display:flex;flex-direction:column;align-items:center;padding:20px 0}@media print{body{background:#fff;padding:0}}@media screen{.page{width:210mm;min-height:297mm;background:#fff;box-shadow:0 2px 20px rgba(0,0,0,.12);padding:48px 56px;margin-bottom:20px}}.header{margin-bottom:20px}.header h1{font-size:26px;font-weight:700;color:#111827;margin:0;line-height:1.2}.header .title{font-size:14px;color:#6b7280;margin-top:2px}.header .contact{font-size:13px;color:#6b7280;margin-top:4px}</style></head><body>${bodyContent}</body></html>`;
     try { win.document.write(html); win.document.close(); } catch (e) { toast.error("Failed to open preview"); }
   };
 
@@ -606,45 +638,61 @@ export default function ATSResumeBuilder() {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   }, [hasResumeData]);
-  // Check for auto-fill data from upload
+  // Load saved resume data — first check for previously saved builder data,
+  // then fall back to raw upload data, then check API if resume_id is present.
   React.useEffect(() => {
-    // Only proceed if we have an uploadId or fallback to the generic key
-    const storageKey = uploadId ? `parsedResumeData_${uploadId}` : 'parsedResumeData';
-    const savedData = localStorage.getItem(storageKey);
+    const id = uploadId || resumeId || builderId;
+    const savedKey = id ? `resume_builder_data_${id}` : null;
+    let savedData = savedKey ? localStorage.getItem(savedKey) : null;
+    let storageKey: string | null = null;
+
+    // If no saved builder data, fall back to upload data
+    if (!savedData && uploadId) {
+      storageKey = `parsedResumeData_${uploadId}`;
+      savedData = localStorage.getItem(storageKey);
+    }
 
     if (savedData) {
       try {
         const raw = JSON.parse(savedData);
-        // The data might be the full response with .data, or already mapped data
+        const isBuilderFormat = !storageKey; // loaded from resume_builder_data_*
         const parsed = raw.data || raw;
 
-        // Check if it's the JSON Resume format (has basics)
+        // Check format: builder format has personal_information, JSON Resume has basics
         const isJsonResume = !!parsed.basics;
+        const isDataPayload = !!parsed.personal_information;
+
+        // Helper: pick from builder payload, upload format, or JSON Resume
+        const pi = isDataPayload ? parsed.personal_information : (parsed.personalInfo || {});
+        const sum = isDataPayload ? parsed.professional_summary : (parsed.summary || "");
 
         // Map parsed data to component state structure with robustness for various field names
         const mappedData: ResumeData = {
           personalInfo: {
             fullName: isJsonResume
               ? (parsed.basics?.name || "")
-              : (parsed.personalInfo?.fullName || parsed.personalInfo?.name || parsed.personalInfo?.full_name || ""),
+              : (pi.fullName || pi.name || pi.full_name || ""),
             email: isJsonResume
               ? (parsed.basics?.email || "")
-              : (parsed.personalInfo?.email || ""),
+              : (pi.email || ""),
             phone: isJsonResume
               ? (parsed.basics?.phone || "")
-              : (parsed.personalInfo?.phone || ""),
+              : (pi.phone || ""),
             location: isJsonResume
               ? (parsed.basics?.location?.city || parsed.basics?.location?.address || "")
-              : (parsed.personalInfo?.location || parsed.personalInfo?.address || ""),
+              : (pi.location || pi.address || ""),
             linkedin: isJsonResume
               ? (parsed.basics?.profiles?.find((p: any) => p.network?.toLowerCase() === 'linkedin')?.url || "")
-              : (parsed.personalInfo?.linkedin || ""),
+              : (pi.linkedin || pi.linkedin_profile || ""),
+            github: isJsonResume
+              ? (parsed.basics?.profiles?.find((p: any) => p.network?.toLowerCase() === 'github')?.url || "")
+              : (pi.github || pi.github_profile || ""),
             portfolio: isJsonResume
               ? (parsed.basics?.url || "")
-              : (parsed.personalInfo?.portfolio || parsed.personalInfo?.website || ""),
+              : (pi.portfolio || pi.portfolio_website || pi.website || ""),
           },
-          summary: isJsonResume ? (parsed.basics?.summary || "") : (parsed.summary || ""),
-          experience: (isJsonResume ? (parsed.work || []) : (parsed.experience || [])).map((exp: any) => ({
+          summary: isJsonResume ? (parsed.basics?.summary || "") : sum,
+          experience: (isJsonResume ? (parsed.work || []) : (isDataPayload ? (parsed.work_experience || []) : (parsed.experience || []))).map((exp: any) => ({
             id: exp.id || `exp_${++idCounter.current}`,
             title: exp.position || exp.title || exp.job_title || "",
             company: exp.name || exp.company || "",
@@ -652,11 +700,9 @@ export default function ATSResumeBuilder() {
             startDate: exp.startDate || exp.start_date || "",
             endDate: exp.endDate || exp.end_date || "",
             current: exp.current || !exp.endDate || exp.endDate?.toLowerCase() === 'present',
-            description: Array.isArray(exp.highlights)
-              ? exp.highlights.join('\n')
-              : (exp.description || exp.summary || ""),
+            description: Array.isArray(exp.highlights) ? exp.highlights.join('\n') : (exp.responsibilities ? (Array.isArray(exp.responsibilities) ? exp.responsibilities.join('\n') : exp.responsibilities) : (exp.description || exp.summary || "")),
           })),
-          education: (parsed.education || []).map((edu: any) => ({
+          education: (isJsonResume ? (parsed.education || []) : (isDataPayload ? (parsed.education || []) : (parsed.education || []))).map((edu: any) => ({
             id: edu.id || `edu_${++idCounter.current}`,
             degree: edu.studyType || edu.degree || "",
             institution: edu.institution || "",
@@ -666,12 +712,22 @@ export default function ATSResumeBuilder() {
           })),
           skills: isJsonResume
             ? (parsed.skills?.[0]?.keywords || [])
-            : (Array.isArray(parsed.skills) ? parsed.skills.map((s: any) => s.name || s) : []),
-          certifications: (isJsonResume ? (parsed.certificates || []) : (parsed.certifications || [])).map((cert: any) => ({
+            : (isDataPayload ? (Array.isArray(parsed.skills) ? parsed.skills.map((s: any) => s.name || s) : []) : (Array.isArray(parsed.skills) ? parsed.skills.map((s: any) => s.name || s) : [])),
+          certifications: (isJsonResume ? (parsed.certificates || []) : (isDataPayload ? (parsed.certifications || []) : (parsed.certifications || []))).map((cert: any) => ({
             id: cert.id || `cert_${++idCounter.current}`,
             name: cert.name || "",
             issuer: cert.issuer || cert.issuing_organization || "",
             date: cert.date || cert.date_obtained || "",
+          })),
+          projects: (isJsonResume ? (parsed.projects || []) : (isDataPayload ? (parsed.projects || []) : (parsed.projects || []))).map((proj: any) => ({
+            id: proj.id || `proj_${++idCounter.current}`,
+            name: proj.name || proj.title || "",
+            description: proj.description || proj.summary || "",
+            highlights: Array.isArray(proj.highlights) ? proj.highlights : [],
+            startDate: proj.startDate || proj.start_date || "",
+            endDate: proj.endDate || proj.end_date || "",
+            technologies: Array.isArray(proj.technologies) ? proj.technologies : [],
+            url: proj.url || "",
           })),
         };
 
@@ -684,6 +740,68 @@ export default function ATSResumeBuilder() {
       } catch (e) {
         console.error("Failed to parse resume data", e);
       }
+    } else if (resumeId) {
+      // Fetch from API when resume_id is present and no localStorage data
+      (async () => {
+        try {
+          const res = await apiClient.get(`resume-builders/get-resume-builder/${resumeId}`);
+          const raw = res.data?.data || res.data;
+          if (raw) {
+            const parsed = raw.data || raw;
+            const pi = parsed.personal_information || parsed.personalInfo || {};
+            const mappedData: ResumeData = {
+              personalInfo: {
+                fullName: pi.fullName || pi.name || pi.full_name || "",
+                email: pi.email || "",
+                phone: pi.phone || "",
+                location: pi.location || pi.address || "",
+                linkedin: pi.linkedin || pi.linkedin_profile || "",
+                github: pi.github || pi.github_profile || "",
+                portfolio: pi.portfolio || pi.portfolio_website || pi.website || "",
+              },
+              summary: parsed.professional_summary || parsed.summary || "",
+              experience: (parsed.work_experience || parsed.experience || []).map((exp: any) => ({
+                id: exp.id || `exp_${++idCounter.current}`,
+                title: exp.position || exp.title || exp.job_title || "",
+                company: exp.name || exp.company || "",
+                location: exp.location || "",
+                startDate: exp.startDate || exp.start_date || "",
+                endDate: exp.endDate || exp.end_date || "",
+                current: exp.current || !exp.endDate || exp.endDate?.toLowerCase() === 'present',
+                description: Array.isArray(exp.highlights) ? exp.highlights.join('\n') : (exp.responsibilities ? (Array.isArray(exp.responsibilities) ? exp.responsibilities.join('\n') : exp.responsibilities) : (exp.description || exp.summary || "")),
+              })),
+              education: (parsed.education || []).map((edu: any) => ({
+                id: edu.id || `edu_${++idCounter.current}`,
+                degree: edu.studyType || edu.degree || "",
+                institution: edu.institution || "",
+                location: edu.location || "",
+                graduationDate: edu.endDate || edu.graduationDate || edu.end_year || "",
+                gpa: edu.score || edu.gpa || edu.grade || "",
+              })),
+              skills: Array.isArray(parsed.skills) ? parsed.skills.map((s: any) => s.name || s) : [],
+              certifications: (parsed.certifications || []).map((cert: any) => ({
+                id: cert.id || `cert_${++idCounter.current}`,
+                name: cert.name || "",
+                issuer: cert.issuer || cert.issuing_organization || "",
+                date: cert.date || cert.date_obtained || "",
+              })),
+              projects: (parsed.projects || []).map((proj: any) => ({
+                id: proj.id || `proj_${++idCounter.current}`,
+                name: proj.name || proj.title || "",
+                description: proj.description || proj.summary || "",
+                highlights: Array.isArray(proj.highlights) ? proj.highlights : [],
+                startDate: proj.startDate || proj.start_date || "",
+                endDate: proj.endDate || proj.end_date || "",
+                technologies: Array.isArray(proj.technologies) ? proj.technologies : [],
+                url: proj.url || "",
+              })),
+            };
+            setResumeData(mappedData);
+          }
+        } catch (e) {
+          console.error("Failed to load resume from API", e);
+        }
+      })();
     }
   }, [uploadId, resumeId, builderId]);
 
@@ -694,6 +812,7 @@ export default function ATSResumeBuilder() {
     { id: "experience", label: "Experience", icon: <FiBriefcase size={18} /> },
     { id: "education", label: "Education", icon: <FiBook size={18} /> },
     { id: "skills", label: "Skills", icon: <FiCode size={18} /> },
+    { id: "projects", label: "Projects", icon: <FiFileText size={18} /> },
     { id: "certifications", label: "Certifications", icon: <FiAward size={18} /> },
   ];
 
@@ -733,6 +852,14 @@ export default function ATSResumeBuilder() {
       )}
       {activeSection === "skills" && (
         <SkillsForm
+          resumeData={resumeData}
+          setResumeData={setResumeData}
+          onFocus={() => setIsFormActive(true)}
+          onBlur={() => setTimeout(() => setIsFormActive(false), 200)}
+        />
+      )}
+      {activeSection === "projects" && (
+        <ProjectsForm
           resumeData={resumeData}
           setResumeData={setResumeData}
           onFocus={() => setIsFormActive(true)}
@@ -1040,12 +1167,15 @@ export default function ATSResumeBuilder() {
                         <button
                           onClick={() => {
                             const exp = resumeData.experience;
+                            const newExp = { id: `exp_${Date.now()}`, title: "", company: "", location: "", startDate: "", endDate: "", current: false, description: aiGeneratedText };
                             if (exp.length > 0) {
                               const updated = [...exp];
                               updated[0] = { ...updated[0], description: updated[0].description ? updated[0].description + "\n" + aiGeneratedText : aiGeneratedText };
                               setResumeData(prev => ({ ...prev, experience: updated }));
-                              toast.success("Added to first experience!");
+                            } else {
+                              setResumeData(prev => ({ ...prev, experience: [newExp] }));
                             }
+                            toast.success("Added to first experience!");
                           }}
                           className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-semibold hover:bg-green-700"
                         >
@@ -1075,8 +1205,12 @@ export default function ATSResumeBuilder() {
                       const summary = resumeData.summary;
                       if (!summary) { toast.error("No summary to rewrite"); return; }
                       const result = await aiApplySummary({ resume: parsed, summary_rewrite: summary });
-                      if (result?.resume) toast.success("Summary applied!");
-                      else toast.error("No response");
+                      if (result?.resume?.basics?.summary) {
+                        setResumeData(prev => ({ ...prev, summary: result.resume.basics.summary }));
+                        toast.success("Summary rewritten!");
+                      } else {
+                        toast.error("No response");
+                      }
                     } catch (e: any) {
                       const msg = e?.response?.data?.message || e?.response?.data?.error || e?.message || "Apply failed";
                       toast.error(msg);
@@ -1095,8 +1229,12 @@ export default function ATSResumeBuilder() {
                       const kws = skillsArr.map((s: string) => ({ keyword: s, section: "skills" }));
                       if (!kws.length) { toast.error("No skills to optimize"); return; }
                       const result = await aiApplyKeywords({ resume: parsed, keyword_suggestions: kws });
-                      if (result?.resume) toast.success("Keywords optimized!");
-                      else toast.error("No response");
+                      if (result?.resume?.skills?.[0]?.keywords) {
+                        setResumeData(prev => ({ ...prev, skills: result.resume.skills[0].keywords }));
+                        toast.success("Keywords optimized!");
+                      } else {
+                        toast.error("No response");
+                      }
                     } catch (e: any) {
                       const msg = e?.response?.data?.message || e?.response?.data?.error || e?.message || "Apply failed";
                       toast.error(msg);
@@ -1115,8 +1253,22 @@ export default function ATSResumeBuilder() {
                       const upgrades = expArr.filter((e: any) => e.description).map((e: any) => ({ from: "", to: e.title || "" }));
                       if (!upgrades.length) { toast.error("No experience to upgrade"); return; }
                       const result = await aiApplyVerbs({ resume: parsed, action_verb_upgrades: upgrades });
-                      if (result?.resume) toast.success("Action verbs upgraded!");
-                      else toast.error("No response");
+                      if (result?.resume?.work) {
+                        const updatedWork = result.resume.work;
+                        setResumeData(prev => ({
+                          ...prev,
+                          experience: prev.experience.map((exp, i) => {
+                            const w = updatedWork[i];
+                            if (w && Array.isArray(w.highlights) && w.highlights.length) {
+                              return { ...exp, description: w.highlights.join("\n") };
+                            }
+                            return exp;
+                          })
+                        }));
+                        toast.success("Action verbs upgraded!");
+                      } else {
+                        toast.error("No response");
+                      }
                     } catch (e: any) {
                       const msg = e?.response?.data?.message || e?.response?.data?.error || e?.message || "Apply failed";
                       toast.error(msg);
@@ -1144,8 +1296,26 @@ export default function ATSResumeBuilder() {
                         resume: parsed,
                         ai_analysis: { summary_rewrite: summary || "", keyword_suggestions: kws, action_verb_upgrades: upgrades },
                       });
-                      if (result?.resume) toast.success("All optimizations applied!");
-                      else toast.error("No response");
+                      if (result?.resume) {
+                        const r = result.resume;
+                        setResumeData(prev => ({
+                          ...prev,
+                          summary: r.basics?.summary ?? prev.summary,
+                          skills: r.skills?.[0]?.keywords ?? prev.skills,
+                          experience: Array.isArray(r.work) && r.work.length
+                            ? prev.experience.map((exp, i) => {
+                                const w = r.work[i];
+                                if (w && Array.isArray(w.highlights) && w.highlights.length) {
+                                  return { ...exp, description: w.highlights.join("\n") };
+                                }
+                                return exp;
+                              })
+                            : prev.experience
+                        }));
+                        toast.success("All optimizations applied!");
+                      } else {
+                        toast.error("No response");
+                      }
                     } catch (e: any) {
                       const msg = e?.response?.data?.message || e?.response?.data?.error || e?.message || "Apply all failed";
                       toast.error(msg);
@@ -1363,7 +1533,7 @@ export default function ATSResumeBuilder() {
                 <div className={`border border-gray-200 rounded-lg bg-white min-h-[calc(100vh-200px)] shadow-sm flex justify-center overflow-hidden ${templateId ? 'p-0' : 'p-8'}`}>
                   {templateId ? (
                     <div className="relative w-full h-full">
-                      <LivePreview templateId={templateId} groupedData={getGroupedData()} scale={0.75} />
+                      <LivePreview templateId={templateId} groupedData={getGroupedData()} scale={0.75} resumeData={resumeData} />
                     </div>
                   ) : (
                     <ResumePreview data={resumeData} />
@@ -1527,6 +1697,14 @@ export default function ATSResumeBuilder() {
                       <FiMaximize2 size={18} />
                     </button>
                     <button
+                      onClick={handleSave}
+                      disabled={isSaving}
+                      className="px-3 py-1.5 text-xs flex items-center gap-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
+                    >
+                      {isSaving ? <FiLoader className="animate-spin" size={16} /> : <FiCheckCircle size={16} />}
+                      {isSaving ? "Saving..." : "Save Resume"}
+                    </button>
+                    <button
                       onClick={handleDownloadPdf}
                       className={`${THEME.components.button.primary} px-3 py-1.5 text-xs flex items-center gap-2 ${!templateId ? 'opacity-50' : ''}`}
                     >
@@ -1539,7 +1717,7 @@ export default function ATSResumeBuilder() {
                 <div className={`border border-gray-200 rounded-lg bg-white min-h-[600px] shadow-sm flex justify-center overflow-hidden ${templateId ? 'p-0' : 'p-8'}`}>
                   {templateId ? (
                     <div className="relative w-full h-[800px]">
-                      <LivePreview templateId={templateId} groupedData={getGroupedData()} scale={0.55} />
+                      <LivePreview templateId={templateId} groupedData={getGroupedData()} scale={0.55} resumeData={resumeData} />
                     </div>
                   ) : (
                     <ResumePreview data={resumeData} />
@@ -1635,7 +1813,7 @@ export default function ATSResumeBuilder() {
               <div className={`border border-gray-200 rounded-lg bg-white shadow-sm flex justify-center overflow-hidden ${templateId ? 'p-0 h-[800px]' : 'p-6'}`}>
                 {templateId ? (
                   <div className="relative w-full h-full">
-                    <LivePreview templateId={templateId} groupedData={getGroupedData()} scale={0.35} />
+                    <LivePreview templateId={templateId} groupedData={getGroupedData()} scale={0.35} resumeData={resumeData} />
                   </div>
                 ) : (
                   <ResumePreview data={resumeData} />
@@ -1656,10 +1834,12 @@ function LivePreview({
   templateId,
   groupedData,
   scale,
+  resumeData,
 }: {
   templateId: string;
   groupedData: any;
   scale: number;
+  resumeData: ResumeData;
 }) {
   const [html, setHtml] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -1671,7 +1851,8 @@ function LivePreview({
     setLoading(true);
     const handle = setTimeout(async () => {
       try {
-        const raw = await fetchTemplateHtml(templateId, JSON.parse(dataKey));
+        const jsonResume = toJsonResumeFormat(JSON.parse(dataKey));
+        const raw = await fetchTemplateHtml(templateId, jsonResume);
         if (!cancelled) {
           setHtml(withResumeApiBase(raw));
           setFailed(false);
@@ -1692,7 +1873,7 @@ function LivePreview({
   }, [dataKey, templateId]);
 
   if ((failed && !loading) || process.env.NODE_ENV === 'development') {
-    return <FallbackPreview groupedData={groupedData} scale={scale} />;
+    return <ResumePreview data={resumeData} />;
   }
 
   return (
@@ -1718,84 +1899,6 @@ function LivePreview({
     </div>
   );
 }
-
-function FallbackPreview({ groupedData, scale }: { groupedData: any; scale: number }) {
-  const raw = groupedData?.data || groupedData;
-  // Normalise parsed-format fields (personal_information, work_experience, …)
-  // to builder-format so the same render code works regardless of input shape.
-  const pi = raw.personalInfo || raw.personal_information || {};
-  const exp = raw.experience || raw.work_experience || [];
-  const edu = raw.education || [];
-  const skl = raw.skills || [];
-  const cert = raw.certifications || [];
-  const proj = raw.projects || [];
-  const p = {
-    fullName: pi.fullName || pi.full_name || '',
-    email: pi.email || '',
-    phone: pi.phone || '',
-    location: pi.location || '',
-    linkedin: pi.linkedin || pi.linkedin_profile || '',
-    portfolio: pi.portfolio || pi.portfolio_website || pi.website || '',
-  };
-  const summary = raw.summary || raw.professional_summary || '';
-  const sections: string[] = [];
-  sections.push(`<table style="width:100%;border-collapse:collapse"><tr><td style="width:70%"><h1 style="font-size:20px;font-weight:700;margin:0">${p.fullName || ''}</h1><div style="color:#555;font-size:12px;margin:2px 0">${exp?.[0]?.title || exp?.[0]?.job_title || ''}</div><div style="color:#888;font-size:11px;margin:2px 0">${[p.email, p.phone, p.location].filter(Boolean).join(' | ')}</div></td><td style="width:30%;text-align:right;vertical-align:top;font-size:11px;color:#888">${[p.linkedin, p.portfolio].filter(Boolean).join('<br>')}</td></tr></table>`);
-  sections.push(`<hr style="border:none;border-top:2px solid #7c3aed;margin:8px 0">`);
-  if (summary) sections.push(`<h2 style="font-size:13px;font-weight:600;margin:8px 0 4px;color:#333">Professional Summary</h2><p style="font-size:11px;color:#555;line-height:1.5;margin:0">${summary}</p>`);
-  if (exp.length) {
-    sections.push(`<h2 style="font-size:13px;font-weight:600;margin:10px 0 4px;color:#333;border-bottom:1px solid #ddd;padding-bottom:2px">Experience</h2>`);
-    exp.forEach((e: any) => sections.push(`<div style="margin:4px 0"><div style="font-weight:600;font-size:12px">${e.title || e.job_title || ''}${e.company ? ' <span style="font-weight:400;color:#666">at '+e.company+'</span>' : ''}</div><div style="color:#888;font-size:10px">${[e.startDate || e.start_date, e.current ? 'Present' : (e.endDate || e.end_date)].filter(Boolean).join(' – ')}${e.location ? ' · '+e.location : ''}</div><div style="font-size:11px;color:#444;margin:2px 0">${e.description || e.summary || e.responsibilities?.join('\n') || ''}</div></div>`));
-  }
-  if (edu.length) {
-    sections.push(`<h2 style="font-size:13px;font-weight:600;margin:10px 0 4px;color:#333;border-bottom:1px solid #ddd;padding-bottom:2px">Education</h2>`);
-    edu.forEach((e: any) => sections.push(`<div style="margin:4px 0"><div style="font-weight:600;font-size:12px">${e.degree || ''}${e.institution ? ' — '+e.institution : ''}</div><div style="color:#888;font-size:10px">${[e.graduationDate || e.endDate || e.end_year, e.gpa || e.grade ? 'GPA: '+(e.gpa||e.grade) : ''].filter(Boolean).join(' · ')}</div></div>`));
-  }
-  if (skl.length) sections.push(`<h2 style="font-size:13px;font-weight:600;margin:10px 0 4px;color:#333;border-bottom:1px solid #ddd;padding-bottom:2px">Skills</h2><div style="font-size:11px;color:#444">${Array.isArray(skl) ? skl.map((s:any) => s.name || s).join(' · ') : ''}</div>`);
-  if (proj.length) {
-    sections.push(`<h2 style="font-size:13px;font-weight:600;margin:10px 0 4px;color:#333;border-bottom:1px solid #ddd;padding-bottom:2px">Projects</h2>`);
-    proj.forEach((pr: any) => sections.push(`<div style="margin:4px 0"><div style="font-weight:600;font-size:12px">${pr.name || pr.title || ''}</div><div style="color:#888;font-size:10px">${[pr.start_date, pr.end_date || 'Present'].filter(Boolean).join(' – ')}</div><div style="font-size:11px;color:#444;margin:2px 0">${pr.description || ''}</div>${(pr.highlights||[]).length ? pr.highlights.map((h: string) => `<div style="font-size:11px;color:#555;margin:1px 0 1px 12px">– ${h}</div>`).join('') : ''}</div>`));
-  }
-  if (cert.length) {
-    sections.push(`<h2 style="font-size:13px;font-weight:600;margin:10px 0 4px;color:#333;border-bottom:1px solid #ddd;padding-bottom:2px">Certifications</h2>`);
-    cert.forEach((c: any) => sections.push(`<div style="font-size:11px;margin:2px 0"><strong>${c.name || ''}</strong>${c.issuer || c.issuing_organization ? ' — '+(c.issuer||c.issuing_organization) : ''}${c.date || c.date_obtained ? ' · '+(c.date||c.date_obtained) : ''}</div>`));
-  }
-  const volunteer = raw.volunteer || [];
-  if (volunteer.length) {
-    sections.push(`<h2 style="font-size:13px;font-weight:600;margin:10px 0 4px;color:#333;border-bottom:1px solid #ddd;padding-bottom:2px">Volunteer</h2>`);
-    volunteer.forEach((v: any) => sections.push(`<div style="margin:4px 0"><div style="font-weight:600;font-size:12px">${v.position || ''}${v.organization ? ' — '+v.organization : ''}</div><div style="color:#888;font-size:10px">${[v.start_date, v.end_date || 'Present'].filter(Boolean).join(' – ')}</div>${v.summary || v.description ? '<div style="font-size:11px;color:#444">'+(v.summary||v.description)+'</div>' : ''}</div>`));
-  }
-  const languages = raw.languages || (raw.additional_info?.languages) || [];
-  if (languages.length) {
-    sections.push(`<h2 style="font-size:13px;font-weight:600;margin:10px 0 4px;color:#333;border-bottom:1px solid #ddd;padding-bottom:2px">Languages</h2><div style="font-size:11px;color:#444">${languages.map((l: any) => (l.language || l)+(l.fluency ? ' — '+l.fluency : '')).join(' · ')}</div>`);
-  }
-  const awards = raw.awards || [];
-  if (awards.length) {
-    sections.push(`<h2 style="font-size:13px;font-weight:600;margin:10px 0 4px;color:#333;border-bottom:1px solid #ddd;padding-bottom:2px">Awards</h2>`);
-    awards.forEach((a: any) => sections.push(`<div style="margin:2px 0;font-size:11px"><strong>${a.title || ''}</strong>${a.awarder ? ' — '+a.awarder : ''}${a.date ? ' ('+a.date+')' : ''}${a.summary ? '<div style="color:#555">'+a.summary+'</div>' : ''}</div>`));
-  }
-  const publications = raw.publications || [];
-  if (publications.length) {
-    sections.push(`<h2 style="font-size:13px;font-weight:600;margin:10px 0 4px;color:#333;border-bottom:1px solid #ddd;padding-bottom:2px">Publications</h2>`);
-    publications.forEach((p: any) => sections.push(`<div style="margin:2px 0;font-size:11px"><strong>${p.name || ''}</strong>${p.publisher ? ' — '+p.publisher : ''}${p.release_date ? ' ('+p.release_date+')' : ''}${p.summary ? '<div style="color:#555">'+p.summary+'</div>' : ''}</div>`));
-  }
-  const interests = raw.interests || [];
-  if (interests.length) {
-    sections.push(`<h2 style="font-size:13px;font-weight:600;margin:10px 0 4px;color:#333;border-bottom:1px solid #ddd;padding-bottom:2px">Interests</h2><div style="font-size:11px;color:#444">${interests.map((i: any) => i.name || i).join(', ')}</div>`);
-  }
-  const references = raw.references || [];
-  if (references.length) {
-    sections.push(`<h2 style="font-size:13px;font-weight:600;margin:10px 0 4px;color:#333;border-bottom:1px solid #ddd;padding-bottom:2px">References</h2>`);
-    references.forEach((r: any) => sections.push(`<div style="margin:2px 0;font-size:11px"><strong>${r.name || ''}</strong>${r.reference ? '<div style="color:#555">'+r.reference+'</div>' : ''}</div>`));
-  }
-  const innerHtml = sections.join('');
-  return (
-    <div className="origin-top flex justify-center" style={{ width: "794px", transform: `scale(${scale})`, flexShrink: 0, transformOrigin: 'top' }}>
-      <div style={{ fontFamily: 'Inter, sans-serif', width: '210mm', padding: '40px 48px', color: '#222', lineHeight: '1.5', background: '#fff', boxShadow: '0 2px 12px rgba(0,0,0,.08)', margin: '0 auto', fontSize: '12px' }} dangerouslySetInnerHTML={{ __html: innerHtml }} />
-    </div>
-  );
-}
-
-// Form Components
 function PersonalInfoForm({ resumeData, setResumeData, onFocus, onBlur }: any) {
   return (
     <div className="space-y-5">
@@ -1869,6 +1972,20 @@ function PersonalInfoForm({ resumeData, setResumeData, onFocus, onBlur }: any) {
             onChange={(e) => setResumeData({
               ...resumeData,
               personalInfo: { ...resumeData.personalInfo, linkedin: e.target.value }
+            })}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-gray-700">GitHub Profile</label>
+          <input
+            type="url"
+            className={THEME.components.input.default}
+            value={resumeData.personalInfo.github}
+            onFocus={onFocus}
+            onBlur={onBlur}
+            onChange={(e) => setResumeData({
+              ...resumeData,
+              personalInfo: { ...resumeData.personalInfo, github: e.target.value }
             })}
           />
         </div>
@@ -2207,6 +2324,76 @@ function SkillsForm({ resumeData, setResumeData, onFocus, onBlur }: any) {
   );
 }
 
+function ProjectsForm({ resumeData, setResumeData, onFocus, onBlur }: any) {
+  const addProject = () => {
+    setResumeData({
+      ...resumeData,
+      projects: [...resumeData.projects, {
+        id: `proj_${Date.now()}`,
+        name: "",
+        description: "",
+        highlights: [],
+        startDate: "",
+        endDate: "",
+        technologies: [],
+        url: "",
+      }],
+    });
+  };
+
+  const updateProject = (idx: number, field: string, value: any) => {
+    const updated = [...resumeData.projects];
+    updated[idx] = { ...updated[idx], [field]: value };
+    setResumeData({ ...resumeData, projects: updated });
+  };
+
+  const removeProject = (idx: number) => {
+    setResumeData({ ...resumeData, projects: resumeData.projects.filter((_: any, i: number) => i !== idx) });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h3 className={THEME.components.typography.sectionTitle}>Projects</h3>
+        <button onClick={addProject} className={`${THEME.components.button.primary} px-4 py-1.5 text-sm flex items-center gap-1`}>
+          <FiPlus size={14} /> Add Project
+        </button>
+      </div>
+      {resumeData.projects.length === 0 && (
+        <p className="text-sm text-gray-400 italic">No projects added yet.</p>
+      )}
+      {resumeData.projects.map((proj: any, idx: number) => (
+        <div key={proj.id} className="border border-gray-200 rounded-xl p-4 space-y-3 bg-gray-50">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-gray-500">Project {idx + 1}</span>
+            <button onClick={() => removeProject(idx)} className="text-gray-400 hover:text-red-500"><FiTrash2 size={16} /></button>
+          </div>
+          <input placeholder="Project Name" className={THEME.components.input.default} value={proj.name}
+            onFocus={onFocus} onBlur={onBlur}
+            onChange={(e) => updateProject(idx, "name", e.target.value)} />
+          <textarea placeholder="Description" className={THEME.components.input.default} rows={2} value={proj.description}
+            onFocus={onFocus} onBlur={onBlur}
+            onChange={(e) => updateProject(idx, "description", e.target.value)} />
+          <div className="grid grid-cols-2 gap-3">
+            <input type="text" placeholder="Technologies (comma separated)" className={THEME.components.input.default}
+              value={(proj.technologies || []).join(", ")}
+              onFocus={onFocus} onBlur={onBlur}
+              onChange={(e) => updateProject(idx, "technologies", e.target.value.split(",").map((s: string) => s.trim()).filter(Boolean))} />
+            <div className="grid grid-cols-2 gap-2">
+              <input type="text" placeholder="Start" className={THEME.components.input.default} value={proj.startDate}
+                onFocus={onFocus} onBlur={onBlur}
+                onChange={(e) => updateProject(idx, "startDate", e.target.value)} />
+              <input type="text" placeholder="End" className={THEME.components.input.default} value={proj.endDate}
+                onFocus={onFocus} onBlur={onBlur}
+                onChange={(e) => updateProject(idx, "endDate", e.target.value)} />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function CertificationsForm({ resumeData, setResumeData, onFocus, onBlur }: any) {
   const addCertification = () => {
     setResumeData({
@@ -2319,213 +2506,159 @@ function CertificationsForm({ resumeData, setResumeData, onFocus, onBlur }: any)
 }
 
 function ResumePreview({ data }: { data: ResumeData }) {
-  const [rawData, setRawData] = React.useState<any>(null);
-
-  React.useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      const id = new URLSearchParams(window.location.search).get('upload_id');
-      if (!id) return;
-      const raw = localStorage.getItem('rawResumeData_' + id);
-      if (raw) setRawData(JSON.parse(raw)?.data);
-    } catch { /* ignore */ }
-  }, []);
-
   const p = data.personalInfo;
-  const designation = data.experience[0]?.title || rawData?.work_experience?.[0]?.job_title || '';
+  const hasAnyData = p.fullName || p.email || data.summary || data.experience.length > 0 || data.education.length > 0 || data.skills.length > 0 || data.projects.length > 0;
+    const cleanText = (t: string) => (t || '').replace(/\/\/.*$/gm, '').replace(/\bundefined\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  const fmtLines = (t: string) => cleanText(t).split('\n').filter(Boolean);
+
+  const sectionTitle = (title: string) => (
+    <div className="mb-3">
+      <h2 className="text-[13px] font-bold uppercase tracking-wider text-gray-900 mb-1">{title}</h2>
+      <hr className="border-t-2 border-gray-800 m-0" />
+    </div>
+  );
 
   return (
-    <div className="space-y-3 font-sans max-w-[210mm] mx-auto text-xs leading-relaxed">
-      {/* Header */}
-      <div className="text-center border-b-2 border-gray-900 pb-3">
-        <h1 className="text-xl font-bold text-gray-900">{p.fullName || ''}</h1>
-        {designation && <p className="text-sm text-gray-700 font-medium mt-0.5">{designation}</p>}
-        <div className="text-[11px] text-gray-600 mt-1 space-y-0.5">
-          {p.email && <div>{p.email}</div>}
-          {p.phone && <div>{p.phone}</div>}
-          {p.location && <div>{p.location}</div>}
-          {p.portfolio && <div>https://{p.portfolio.replace(/^https?:\/\//, '')}</div>}
-          {p.linkedin && <div>LinkedIn: {p.linkedin.replace(/^https?:\/\//, '')}</div>}
-          {rawData?.additional_info?.github_url && <div>GitHub: {rawData.additional_info.github_url.replace(/^https?:\/\//, '')}</div>}
+    <div className="font-sans max-w-[210mm] mx-auto text-[11px] leading-[1.5] text-gray-800 bg-white">
+      {!hasAnyData ? (
+        <div className="text-center py-16 text-gray-400 text-sm">
+          <p className="font-medium">Your resume preview will appear here</p>
+          <p className="text-xs mt-1">Fill in your details or upload a resume to get started</p>
         </div>
-      </div>
+      ) : (
+        <>
+          {/* ── Header ── */}
+          <div className="text-center pb-3 mb-1">
+            <h1 className="text-[22px] font-extrabold text-gray-900 tracking-tight leading-tight">{p.fullName || '(Name not extracted)'}</h1>
+            <div className="flex flex-wrap justify-center gap-x-3 gap-y-0.5 mt-1.5 text-[11px] text-gray-600">
+              {p.email && <span>{p.email}</span>}
+              {p.phone && <span>{p.phone}</span>}
+              {p.location && <span>{p.location}</span>}
+            </div>
+            <div className="flex flex-wrap justify-center gap-x-3 gap-y-0.5 mt-0.5 text-[10px] text-gray-700">
+              {p.linkedin && <span>{p.linkedin.replace(/^https?:\/\//, '')}</span>}
+              {p.github && <span>{p.github.replace(/^https?:\/\//, '')}</span>}
+              {p.portfolio && <span>{p.portfolio.replace(/^https?:\/\//, '')}</span>}
+            </div>
+          </div>
 
-      {/* Profile */}
-      {data.summary && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">Profile</h2>
-          <p className="text-gray-700 text-justify">{data.summary}</p>
-        </div>
-      )}
+          {/* ── Summary ── */}
+          {data.summary && (
+            <div className="mb-2">
+              {sectionTitle('Profile')}
+              <p className="text-gray-700 text-justify leading-relaxed">{data.summary}</p>
+            </div>
+          )}
 
-      {/* Experience */}
-      {data.experience.length > 0 && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">Experience</h2>
-          {data.experience.map((exp) => (
-            <div key={exp.id} className="mb-1.5">
-              <div className="flex justify-between items-baseline">
-                <span className="text-xs font-semibold text-gray-800">{exp.title}</span>
-                <span className="text-[10px] text-gray-500">{exp.startDate} – {exp.current ? 'Present' : exp.endDate}</span>
+          {/* ── Skills ── */}
+          {data.skills.length > 0 && (
+            <div className="mb-2">
+              {sectionTitle('Skills')}
+              <div className="flex flex-wrap gap-1.5">
+                {data.skills.map((skill, idx) => (
+                  <span key={idx} className="inline-block bg-gray-100 text-gray-800 text-[10px] font-medium px-2 py-0.5 rounded">
+                    {skill}
+                  </span>
+                ))}
               </div>
-              <div className="text-[11px] text-gray-600">{exp.company}</div>
-              <div className="text-gray-700 mt-0.5">{exp.description}</div>
             </div>
-          ))}
-        </div>
-      )}
+          )}
 
-      {/* Projects */}
-      {rawData?.projects?.length > 0 && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">Projects</h2>
-          {rawData.projects.map((proj: any, idx: number) => (
-            <div key={idx} className="mb-1.5">
-              <div className="flex justify-between items-baseline">
-                <span className="text-xs font-semibold text-gray-800">{proj.name || proj.title}</span>
-                <span className="text-[10px] text-gray-500">{proj.start_date} – {proj.end_date || 'Present'}</span>
-              </div>
-              <div className="text-gray-700 mt-0.5">{proj.description}</div>
-              {proj.highlights?.length > 0 && proj.highlights.map((h: string, i: number) => (
-                <div key={i} className="text-gray-600 text-[11px] ml-2">– {h}</div>
-              ))}
-              {proj.url && <div className="text-blue-600 text-[11px]">{proj.url}</div>}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Volunteer */}
-      {rawData?.volunteer?.length > 0 && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">Volunteer</h2>
-          {rawData.volunteer.map((v: any, idx: number) => (
-            <div key={idx} className="mb-1.5">
-              <div className="flex justify-between items-baseline">
-                <span className="text-xs font-semibold text-gray-800">{v.position}</span>
-                <span className="text-[10px] text-gray-500">{v.start_date} – {v.end_date || 'Present'}</span>
-              </div>
-              <div className="text-[11px] text-gray-600">{v.organization}</div>
-              <div className="text-gray-700 mt-0.5">{v.summary || v.description}</div>
-              {v.highlights?.length > 0 && v.highlights.map((h: string, i: number) => (
-                <div key={i} className="text-gray-600 text-[11px] ml-2">– {h}</div>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Education */}
-      {data.education.length > 0 && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">Education</h2>
-          {data.education.map((edu) => (
-            <div key={edu.id} className="mb-1.5">
-              <div className="text-xs font-semibold text-gray-800">{edu.degree}</div>
-              <div className="text-[11px] text-gray-600">{edu.institution}</div>
-              <div className="text-[10px] text-gray-500">{edu.graduationDate}</div>
-              {edu.gpa && <div className="text-[11px] text-gray-600">Score: {edu.gpa}</div>}
-              {rawData?.education?.find((e: any) => e.institution === edu.institution)?.courses?.length > 0 && (
-                <div className="text-[11px] text-gray-600">Courses: {rawData.education.find((e: any) => e.institution === edu.institution).courses.join(' · ')}</div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Skills */}
-      {data.skills.length > 0 && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">Skills</h2>
-          {rawData?.skills?.length > 0 ? rawData.skills.map((s: any, idx: number) => (
-            <div key={idx} className="mb-1">
-              {typeof s === 'string' ? (
-                <div className="text-gray-800 text-xs">{s}</div>
-              ) : (
-                <div>
-                  <div className="text-gray-800 text-xs font-medium">{s.name}</div>
-                  {s.keywords?.length > 0 && (
-                    <div className="text-gray-600 text-[11px] ml-2">{s.keywords.join(' · ')}</div>
-                  )}
+          {/* ── Experience ── */}
+          {data.experience.length > 0 && (
+            <div className="mb-2">
+              {sectionTitle('Experience')}
+              {data.experience.map((exp) => (
+                <div key={exp.id} className="mb-2">
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-[12px] font-bold text-gray-900">{exp.title}</span>
+                    <span className="text-[10px] text-gray-500 font-medium whitespace-nowrap ml-2">{exp.startDate} – {exp.current ? 'Present' : exp.endDate}</span>
+                  </div>
+                  <div className="text-[11px] text-gray-600 italic">{exp.company}{exp.location ? `, ${exp.location}` : ''}</div>
+                  {exp.description && fmtLines(exp.description).map((line, i) => (
+                        <div key={i} className="text-gray-700 text-[11px] leading-relaxed flex gap-1">
+                          <span className="text-gray-400 mt-px">•</span>
+                          <span>{line.replace(/^[-•*]\s*/, '')}</span>
+                        </div>
+                      ))}
                 </div>
-              )}
-            </div>
-          )) : (
-            <div className="flex flex-wrap gap-1">
-              {data.skills.map((skill, idx) => (
-                <span key={idx} className="text-gray-700">{skill}{idx < data.skills.length - 1 ? '' : ''}</span>
               ))}
             </div>
           )}
-        </div>
-      )}
 
-      {/* Languages */}
-      {rawData?.languages?.length > 0 && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">Languages</h2>
-          {rawData.languages.map((lang: any, idx: number) => (
-            <div key={idx} className="text-gray-700 text-xs">{lang.language || lang} — {lang.fluency || 'Native speaker'}</div>
-          ))}
-        </div>
-      )}
-
-      {/* Certificates */}
-      {data.certifications.length > 0 && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">Certificates</h2>
-          {data.certifications.map((cert) => (
-            <div key={cert.id} className="text-gray-700 text-xs">{cert.name} — {cert.issuer} ({cert.date})</div>
-          ))}
-        </div>
-      )}
-
-      {/* Awards */}
-      {rawData?.awards?.length > 0 && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">Awards</h2>
-          {rawData.awards.map((a: any, idx: number) => (
-            <div key={idx} className="mb-1">
-              <div className="text-gray-800 text-xs font-medium">{a.title} — {a.awarder} ({a.date})</div>
-              {a.summary && <div className="text-gray-600 text-[11px]">{a.summary}</div>}
+          {/* ── Projects ── */}
+          {data.projects.length > 0 && (
+            <div className="mb-2">
+              {sectionTitle('Projects')}
+              {data.projects.map((proj) => (
+                <div key={proj.id} className="mb-2">
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-[12px] font-bold text-gray-900">{proj.name}</span>
+                    <span className="text-[10px] text-gray-500 font-medium whitespace-nowrap ml-2">
+                      {proj.startDate && `${proj.startDate} – `}{proj.endDate || 'Present'}
+                    </span>
+                  </div>
+                  {proj.technologies.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-0.5">
+                      {proj.technologies.map((t, i) => (
+                        <span key={i} className="text-[9px] font-medium text-blue-700 bg-blue-50 px-1.5 py-px rounded">{t}</span>
+                      ))}
+                    </div>
+                  )}
+                  {proj.description && fmtLines(proj.description).map((line, i) => (
+                    <div key={i} className="text-gray-700 text-[11px] leading-relaxed flex gap-1">
+                      <span className="text-gray-400 mt-px">•</span>
+                      <span>{line.replace(/^[-•*]\s*/, '')}</span>
+                    </div>
+                  ))}
+                  {proj.highlights.length > 0 && (
+                    <div className="mt-0.5">
+                      {proj.highlights.map((h, i) => (
+                        <div key={i} className="text-gray-700 text-[11px] leading-relaxed flex gap-1">
+                          <span className="text-gray-400 mt-px">•</span>
+                          <span>{cleanText(h).replace(/^[-•*]\s*/, '')}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
+          )}
 
-      {/* Publications */}
-      {rawData?.publications?.length > 0 && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">Publications</h2>
-          {rawData.publications.map((pub: any, idx: number) => (
-            <div key={idx} className="mb-1">
-              <div className="text-gray-800 text-xs font-medium">{pub.name} — {pub.publisher} ({pub.release_date})</div>
-              {pub.summary && <div className="text-gray-600 text-[11px]">{pub.summary}</div>}
-              {pub.url && <div className="text-blue-600 text-[11px]">{pub.url}</div>}
+          {/* ── Education ── */}
+          {data.education.length > 0 && (
+            <div className="mb-2">
+              {sectionTitle('Education')}
+              {data.education.map((edu) => (
+                <div key={edu.id} className="mb-1.5">
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-[12px] font-bold text-gray-900">{cleanText(edu.degree)}</span>
+                    <span className="text-[10px] text-gray-500 font-medium whitespace-nowrap ml-2">{edu.graduationDate}</span>
+                  </div>
+                  <div className="text-[11px] text-gray-600 italic">{cleanText(edu.institution).replace(/\n/g, ' ')}</div>
+                  {edu.gpa && <div className="text-[11px] text-gray-600">Score: {cleanText(edu.gpa)}</div>}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
+          )}
 
-      {/* Interests */}
-      {rawData?.interests?.length > 0 && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">Interests</h2>
-          <div className="text-gray-700 text-xs">{rawData.interests.map((i: any) => i.name || i).join(', ')}</div>
-        </div>
-      )}
-
-      {/* References */}
-      {rawData?.references?.length > 0 && (
-        <div>
-          <h2 className="text-xs font-bold text-gray-900 border-b border-gray-300 pb-0.5 mb-1">References</h2>
-          {rawData.references.map((ref: any, idx: number) => (
-            <div key={idx} className="mb-1">
-              <div className="text-gray-800 text-xs font-medium">{ref.name}</div>
-              {ref.reference && <div className="text-gray-600 text-[11px]">{ref.reference}</div>}
+          {/* ── Certifications ── */}
+          {data.certifications.length > 0 && (
+            <div className="mb-2">
+              {sectionTitle('Certifications')}
+              {data.certifications.map((cert) => (
+                <div key={cert.id} className="flex justify-between items-baseline mb-0.5">
+                  <div>
+                    <span className="text-[11px] font-semibold text-gray-800">{cert.name}</span>
+                    {cert.issuer && <span className="text-[11px] text-gray-500"> — {cert.issuer}</span>}
+                  </div>
+                  {cert.date && <span className="text-[10px] text-gray-500 whitespace-nowrap ml-2">{cert.date}</span>}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
-import { resumeApiClient, templatePreviewUrl, printTemplate, downloadTemplatePdf, renderTemplateHtml, openHtmlWindow } from '@/services/resumeApi';
+import { resumeApiClient, templatePreviewUrl, printTemplate, downloadTemplatePdf, renderTemplateHtml, openHtmlWindow, openHtmlPrintWindow, withResumeApiBase, toJsonResumeFormat } from '@/services/resumeApi';
 import { FALLBACK_TEMPLATES } from '@/lib/api/templates-fallback';
 import { THEME } from '../../styles/theme';
 import Card from '../shared/Card';
@@ -95,6 +95,10 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
       const d = response?.data;
       if (!d) return null;
 
+      // Already in grouped format (from UploadResumeCard)
+      if (d.personal_information) return d;
+
+      // JSON Resume format — convert to grouped
       const basics = d.basics || {};
       const workExp = (d.work || []).map((w: any) => ({
         job_title: w.position || '',
@@ -124,8 +128,8 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
         name: p.name || '',
         description: p.description || '',
         url: p.url || '',
-        startDate: p.startDate || '',
-        endDate: p.endDate || '',
+        start_date: p.startDate || p.start_date || '',
+        end_date: p.endDate || p.end_date || '',
         highlights: p.highlights || []
       }));
       const profiles = basics.profiles || [];
@@ -138,6 +142,7 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
           phone: basics.phone || '',
           location: basics.location || '',
           linkedin_profile: findProfile('linkedin')?.url || null,
+          github_profile: findProfile('github')?.url || null,
           portfolio_website: basics.url || null
         },
         professional_summary: basics.summary || '',
@@ -164,33 +169,113 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
     }
   };
 
+  const generateLocalResumeHtml = (data: any): string => {
+    const pi = data.personal_information || {};
+    const exp = data.work_experience || [];
+    const edu = data.education || [];
+    const skl = data.skills || [];
+    const cert = data.certifications || [];
+    const proj = data.projects || [];
+    const summary = data.professional_summary || '';
+
+    const addInfo = data.additional_info || {};
+    const p = {
+      fullName: pi.full_name || '',
+      email: pi.email || '',
+      phone: pi.phone || '',
+      location: pi.location || '',
+      linkedin: pi.linkedin_profile || '',
+      github: pi.github_profile || addInfo.github_url || '',
+      portfolio: pi.portfolio_website || '',
+    };
+
+    const esc = (s: string) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const fmt = (v: any) => v ? esc(String(v)) : '';
+    const cleanLine = (s: string) => s.replace(/\/\/.*$/gm, '').replace(/\bundefined\b/gi, '').replace(/\n/g, ' ').replace(/^[-•*]\s*/, '').trim();
+    const details = [fmt(p.email), fmt(p.phone), fmt(p.location)].filter(Boolean).join(' | ');
+    const links = [fmt(p.linkedin), fmt(p.github), fmt(p.portfolio)].filter(Boolean).join('<br>');
+
+    const sections: string[] = [];
+    sections.push(`<table style="width:100%;border-collapse:collapse"><tr><td style="width:70%"><h1 style="font-size:20px;font-weight:700;margin:0">${fmt(p.fullName)}</h1><div style="color:#555;font-size:12px;margin:2px 0">${details}</div></td><td style="width:30%;text-align:right;vertical-align:top;font-size:11px;color:#888">${links}</td></tr></table>`);
+    sections.push(`<hr style="border:none;border-top:2px solid #7c3aed;margin:8px 0">`);
+
+    if (summary) sections.push(`<h2 style="font-size:13px;font-weight:600;margin:6px 0 2px;color:#333">Professional Summary</h2><hr style="border:none;border-top:2px solid #333;margin:0 0 6px"><p style="font-size:11px;color:#555;line-height:1.5;margin:0">${esc(cleanLine(summary))}</p>`);
+
+    if (exp.length) {
+      sections.push(`<h2 style="font-size:13px;font-weight:600;margin:8px 0 2px;color:#333">Experience</h2><hr style="border:none;border-top:2px solid #333;margin:0 0 6px">`);
+      exp.forEach((e: any) => {
+        const title = e.job_title || '';
+        const company = e.company || '';
+        const duration = [fmt(e.start_date), e.end_date === 'Present' ? 'Present' : fmt(e.end_date)].filter(Boolean).join(' – ');
+        const loc = e.location ? ' · ' + fmt(e.location) : '';
+        const desc = Array.isArray(e.responsibilities) ? e.responsibilities.map((r: string) => `<div style="font-size:11px;color:#555;margin:1px 0 1px 12px">– ${esc(cleanLine(r))}</div>`).join('') : '';
+        sections.push(`<div style="margin:4px 0"><div style="font-weight:600;font-size:12px">${fmt(title)}${company ? ' <span style="font-weight:400;color:#666">at '+fmt(company)+'</span>' : ''}</div><div style="color:#888;font-size:10px">${duration}${loc}</div>${desc}</div>`);
+      });
+    }
+
+    if (edu.length) {
+      sections.push(`<h2 style="font-size:13px;font-weight:600;margin:8px 0 2px;color:#333">Education</h2><hr style="border:none;border-top:2px solid #333;margin:0 0 6px">`);
+      edu.forEach((e: any) => {
+        const degree = cleanLine(e.degree || '');
+        const institution = cleanLine(e.institution || '');
+        const year = e.end_year || '';
+        const gpa = e.grade ? 'GPA: ' + fmt(cleanLine(e.grade)) : '';
+        const meta = [fmt(year), gpa].filter(Boolean).join(' · ');
+        const label = fmt(degree) || fmt(institution);
+        sections.push(`<div style="margin:4px 0"><div style="font-weight:600;font-size:12px">${label}</div><div style="color:#888;font-size:10px">${degree ? fmt(institution) : ''}${meta ? ' · ' + meta : ''}</div></div>`);
+      });
+    }
+
+    if (skl.length) {
+      sections.push(`<h2 style="font-size:13px;font-weight:600;margin:8px 0 2px;color:#333">Skills</h2><hr style="border:none;border-top:2px solid #333;margin:0 0 6px"><div style="font-size:11px;color:#444">${Array.isArray(skl) ? skl.map((s: any) => fmt(cleanLine(s.name || s))).join(' · ') : ''}</div>`);
+    }
+
+    if (proj.length) {
+      sections.push(`<h2 style="font-size:13px;font-weight:600;margin:8px 0 2px;color:#333">Projects</h2><hr style="border:none;border-top:2px solid #333;margin:0 0 6px">`);
+      proj.forEach((pr: any) => {
+        const name = pr.name || pr.title || '';
+        const dates = [fmt(pr.start_date || pr.startDate), pr.end_date || pr.endDate || 'Present'].filter(Boolean).join(' – ');
+        const descLines = (pr.description || '').split('\n').filter(Boolean);
+        const desc = descLines.length ? descLines.map((l: string) => `<div style="font-size:11px;color:#444;margin:1px 0 1px 0">${esc(cleanLine(l))}</div>`).join('') : '';
+        const highlights = (pr.highlights||[]).map((h: string) => `<div style="font-size:11px;color:#555;margin:1px 0 1px 12px">– ${esc(cleanLine(h))}</div>`).join('');
+        sections.push(`<div style="margin:4px 0"><div style="font-weight:600;font-size:12px">${fmt(name)}</div><div style="color:#888;font-size:10px">${dates}</div>${desc}${highlights}</div>`);
+      });
+    }
+
+    if (cert.length) {
+      sections.push(`<h2 style="font-size:13px;font-weight:600;margin:8px 0 2px;color:#333">Certifications</h2><hr style="border:none;border-top:2px solid #333;margin:0 0 6px">`);
+      cert.forEach((c: any) => sections.push(`<div style="font-size:11px;margin:2px 0"><strong>${fmt(c.name)}</strong>${c.issuing_organization ? ' — '+fmt(c.issuing_organization) : ''}${c.date_obtained ? ' · '+fmt(c.date_obtained) : ''}</div>`));
+    }
+
+    const innerHtml = sections.join('');
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>@page{size:A4;margin:0}*{margin:0;padding:0;box-sizing:border-box}body{font-family:Inter,sans-serif;color:#222;line-height:1.5;font-size:12px;background:#f3f4f6;display:flex;flex-direction:column;align-items:center;padding:20px 0}@media print{body{background:#fff;padding:0}}@media screen{body>div{width:210mm;min-height:297mm;background:#fff;padding:48px 56px;box-shadow:0 2px 20px rgba(0,0,0,.12)}}</style></head><body><div>${innerHtml}</div></body></html>`;
+  };
+
   const handlePreview = async () => {
     if (!selectedTemplate || !uploadId) return;
+    const groupedData = buildGroupedDataFromStorage(uploadId);
+    if (!groupedData) { window.open(templatePreviewUrl(selectedTemplate.id, uploadId), '_blank'); return; }
     try {
-      const groupedData = buildGroupedDataFromStorage(uploadId);
-      if (groupedData) {
-        const html = await renderTemplateHtml(selectedTemplate.id, { data: groupedData });
-        openHtmlWindow(html);
-        return;
-      }
-    } catch {}
-    window.open(templatePreviewUrl(selectedTemplate.id, uploadId), '_blank');
+      const jsonResume = toJsonResumeFormat(groupedData);
+      const html = await renderTemplateHtml(selectedTemplate.id, { data: jsonResume });
+      openHtmlWindow(html);
+    } catch {
+      const localHtml = generateLocalResumeHtml(groupedData);
+      openHtmlWindow(withResumeApiBase(localHtml));
+    }
   };
 
   const handleDownload = async () => {
     if (!selectedTemplate || !uploadId) return;
     const filename = `${selectedTemplate.name.replace(/\s+/g, '_')}_Resume.pdf`;
     const groupedData = buildGroupedDataFromStorage(uploadId);
-    const body = groupedData ? { data: groupedData } : { upload_id: uploadId };
+    const jsonResume = groupedData ? toJsonResumeFormat(groupedData) : null;
+    const body = jsonResume ? { data: jsonResume } : { upload_id: uploadId };
     try {
       await downloadTemplatePdf(selectedTemplate.id, body, filename);
-    } catch (err) {
-      console.error('Download error:', err);
-      try {
-        await printTemplate(selectedTemplate.id, body);
-      } catch {
-        window.open(templatePreviewUrl(selectedTemplate.id, uploadId), '_blank');
-      }
+    } catch {
+      const localHtml = generateLocalResumeHtml(groupedData);
+      openHtmlPrintWindow(withResumeApiBase(localHtml));
     }
   };
 

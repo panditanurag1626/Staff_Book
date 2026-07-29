@@ -248,7 +248,8 @@ export function toJsonResumeFormat(custom: Record<string, any>): Record<string, 
   // --- profiles ---
   const profiles: Array<Record<string, string>> = [];
   if (info.linkedin_profile) profiles.push({ network: "LinkedIn", url: info.linkedin_profile, username: "" });
-  if (info.github_url) profiles.push({ network: "GitHub", url: info.github_url, username: "" });
+  const ghUrl = info.github_profile || info.github_url || addInfo.github_url || '';
+  if (ghUrl) profiles.push({ network: "GitHub", url: ghUrl, username: "" });
 
   // --- work ---
   const work = (Array.isArray(custom?.work_experience) ? custom.work_experience : []).map((exp: any) => ({
@@ -310,7 +311,7 @@ export function toJsonResumeFormat(custom: Record<string, any>): Record<string, 
   const references = Array.isArray(custom?.references) ? custom.references : [];
   const volunteer = Array.isArray(custom?.volunteer) ? custom.volunteer : [];
 
-  return {
+  const result: Record<string, any> = {
     basics: {
       name: info.full_name || "",
       label: addInfo.inferred_job_title || "",
@@ -324,16 +325,19 @@ export function toJsonResumeFormat(custom: Record<string, any>): Record<string, 
     },
     work,
     education,
-    skills,
-    certificates,
     projects,
-    languages,
-    interests,
-    awards,
-    publications,
-    references,
-    volunteer,
   };
+
+  if (skills[0]?.keywords?.length) result.skills = skills;
+  if (certificates.length) result.certificates = certificates;
+  if (languages.length) result.languages = languages;
+  if (interests.length) result.interests = interests;
+  if (awards.length) result.awards = awards;
+  if (publications.length) result.publications = publications;
+  if (references.length) result.references = references;
+  if (volunteer.length) result.volunteer = volunteer;
+
+  return result;
 }
 
 // ============================================================
@@ -600,9 +604,9 @@ export function openHtmlPrintWindow(html: string): boolean {
   }
 }
 
-/** Open rendered HTML full-size in a new tab */
+/** Open rendered HTML in a new window sized to A4 aspect ratio */
 export function openHtmlWindow(html: string): boolean {
-  const win = window.open('', '_blank');
+  const win = window.open('', '_blank', 'width=850,height=1100,scrollbars=yes');
   if (!win) return false;
   win.document.open();
   win.document.write(withResumeApiBase(html));
