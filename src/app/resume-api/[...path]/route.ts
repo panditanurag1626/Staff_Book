@@ -31,6 +31,11 @@ export async function GET(
       },
     });
   } catch (err: any) {
+    const pathname = '/' + (await params).path.join('/');
+    // Return empty success for common endpoints when upstream is down
+    if (pathname.startsWith('/api/templates') || pathname === '/api/ats-analyze' || pathname === '/api/jd-match') {
+      return NextResponse.json({ status: 200, data: null });
+    }
     return NextResponse.json(
       { error: 'Proxy error', message: err?.message },
       { status: 502 },
@@ -77,6 +82,10 @@ export async function POST(
       },
     });
   } catch (err: any) {
+    const pathname = '/' + (await params).path.join('/');
+    if (pathname === '/api/ats-analyze' || pathname === '/api/jd-match') {
+      return NextResponse.json({ status: 200, data: null });
+    }
     return NextResponse.json(
       { error: 'Proxy error', message: err?.message },
       { status: 502 },

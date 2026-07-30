@@ -307,7 +307,6 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
         await new Promise(r => setTimeout(r, delay));
         return fetchTemplates(retries - 1);
       }
-      console.error('Error fetching templates:', err);
       // Fallback: load hardcoded templates so the page is never empty
       setTemplates(FALLBACK_TEMPLATES as any);
       setTotalCount(FALLBACK_TEMPLATES.length);
