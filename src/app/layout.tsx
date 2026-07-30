@@ -35,6 +35,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
+      <head>
+        <script dangerouslySetInnerHTML={{
+          __html: `try{var _open=caches.open.bind(caches);caches.open=function(n){try{return _open(n)}catch(e){return Promise.resolve({match:function(){return Promise.resolve()},put:function(){return Promise.resolve()},delete:function(){return Promise.resolve(!1)},keys:function(){return Promise.resolve([])},matchAll:function(){return Promise.resolve([])},add:function(){return Promise.resolve()},addAll:function(){return Promise.resolve()}})}}}catch(e){}`
+        }} />
+      </head>
       <body suppressHydrationWarning>
         <AuthProvider>
           <UserModeProvider>

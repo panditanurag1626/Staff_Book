@@ -332,21 +332,22 @@ export default function ATSResumeBuilder() {
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (dataOverride?: ResumeData) => {
     setIsSaving(true);
     try {
-      const parsedDataPayload = generateParsedDataPayload();
+      const parsedDataPayload = generateParsedDataPayload(dataOverride ?? resumeData);
+      const dataForTitle = dataOverride ?? resumeData;
       const storageKey = uploadId || resumeId || 'new';
       const templateInfo = templateId ? { id: templateId, savedAt: new Date().toISOString() } : {};
       localStorage.setItem(`selectedTemplate_${storageKey}`, JSON.stringify(templateInfo));
       localStorage.setItem(`resume_builder_data_${storageKey}`, JSON.stringify(parsedDataPayload));
       localStorage.setItem(`resume_builder_meta_${storageKey}`, JSON.stringify({
-        title: resumeData.personalInfo.fullName ? `${resumeData.personalInfo.fullName}'s Resume` : "My Resume",
+        title: dataForTitle.personalInfo.fullName ? `${dataForTitle.personalInfo.fullName}'s Resume` : "My Resume",
         savedAt: new Date().toISOString(),
       }));
 
       const payload = {
-        title: resumeData.personalInfo.fullName ? `${resumeData.personalInfo.fullName}'s Resume` : "My Resume",
+        title: dataForTitle.personalInfo.fullName ? `${dataForTitle.personalInfo.fullName}'s Resume` : "My Resume",
         parsed_data: JSON.stringify(parsedDataPayload),
         template_data: JSON.stringify(templateInfo),
         status: 1
@@ -1167,13 +1168,12 @@ export default function ATSResumeBuilder() {
                         <button
                           onClick={() => {
                             const exp = resumeData.experience;
+                            if (exp.length === 0) { toast.error("Add an experience entry first (title & company) before adding AI bullets."); return; }
                             const newExp = { id: `exp_${Date.now()}`, title: "", company: "", location: "", startDate: "", endDate: "", current: false, description: aiGeneratedText };
                             if (exp.length > 0) {
                               const updated = [...exp];
                               updated[0] = { ...updated[0], description: updated[0].description ? updated[0].description + "\n" + aiGeneratedText : aiGeneratedText };
                               setResumeData(prev => ({ ...prev, experience: updated }));
-                            } else {
-                              setResumeData(prev => ({ ...prev, experience: [newExp] }));
                             }
                             toast.success("Added to first experience!");
                           }}
@@ -1206,8 +1206,10 @@ export default function ATSResumeBuilder() {
                       if (!summary) { toast.error("No summary to rewrite"); return; }
                       const result = await aiApplySummary({ resume: parsed, summary_rewrite: summary });
                       if (result?.resume?.basics?.summary) {
-                        setResumeData(prev => ({ ...prev, summary: result.resume.basics.summary }));
-                        toast.success("Summary rewritten!");
+                        const updatedData = { ...resumeData, summary: result.resume.basics.summary };
+                        setResumeData(updatedData);
+                        await handleSave(updatedData);
+                        toast.success("Summary rewritten & saved!");
                       } else {
                         toast.error("No response");
                       }
@@ -1230,8 +1232,10 @@ export default function ATSResumeBuilder() {
                       if (!kws.length) { toast.error("No skills to optimize"); return; }
                       const result = await aiApplyKeywords({ resume: parsed, keyword_suggestions: kws });
                       if (result?.resume?.skills?.[0]?.keywords) {
-                        setResumeData(prev => ({ ...prev, skills: result.resume.skills[0].keywords }));
-                        toast.success("Keywords optimized!");
+                        const updatedData = { ...resumeData, skills: result.resume.skills[0].keywords };
+                        setResumeData(updatedData);
+                        await handleSave(updatedData);
+                        toast.success("Keywords optimized & saved!");
                       } else {
                         toast.error("No response");
                       }
@@ -1255,17 +1259,19 @@ export default function ATSResumeBuilder() {
                       const result = await aiApplyVerbs({ resume: parsed, action_verb_upgrades: upgrades });
                       if (result?.resume?.work) {
                         const updatedWork = result.resume.work;
-                        setResumeData(prev => ({
-                          ...prev,
-                          experience: prev.experience.map((exp, i) => {
+                        const updatedData = {
+                          ...resumeData,
+                          experience: resumeData.experience.map((exp, i) => {
                             const w = updatedWork[i];
                             if (w && Array.isArray(w.highlights) && w.highlights.length) {
                               return { ...exp, description: w.highlights.join("\n") };
                             }
                             return exp;
                           })
-                        }));
-                        toast.success("Action verbs upgraded!");
+                        };
+                        setResumeData(updatedData);
+                        await handleSave(updatedData);
+                        toast.success("Action verbs upgraded & saved!");
                       } else {
                         toast.error("No response");
                       }
@@ -1298,21 +1304,23 @@ export default function ATSResumeBuilder() {
                       });
                       if (result?.resume) {
                         const r = result.resume;
-                        setResumeData(prev => ({
-                          ...prev,
-                          summary: r.basics?.summary ?? prev.summary,
-                          skills: r.skills?.[0]?.keywords ?? prev.skills,
+                        const updatedData = {
+                          ...resumeData,
+                          summary: r.basics?.summary ?? resumeData.summary,
+                          skills: r.skills?.[0]?.keywords ?? resumeData.skills,
                           experience: Array.isArray(r.work) && r.work.length
-                            ? prev.experience.map((exp, i) => {
+                            ? resumeData.experience.map((exp, i) => {
                                 const w = r.work[i];
                                 if (w && Array.isArray(w.highlights) && w.highlights.length) {
                                   return { ...exp, description: w.highlights.join("\n") };
                                 }
                                 return exp;
                               })
-                            : prev.experience
-                        }));
-                        toast.success("All optimizations applied!");
+                            : resumeData.experience
+                        };
+                        setResumeData(updatedData);
+                        await handleSave(updatedData);
+                        toast.success("All optimizations applied & saved!");
                       } else {
                         toast.error("No response");
                       }

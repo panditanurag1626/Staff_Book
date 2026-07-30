@@ -12,6 +12,8 @@ function generateBullets(resume: any, attempt: number): string {
   const lines: string[] = [];
   const verbs = STRONG_VERBS[attempt] || STRONG_VERBS[1];
 
+  if (work.length === 0) return "";
+
   for (const job of work.slice(0, 3)) {
     const position = job.position || "Professional";
     const company = job.company || "the team";

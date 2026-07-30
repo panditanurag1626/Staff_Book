@@ -4,6 +4,7 @@ import { FiX, FiCheck, FiChevronDown, FiChevronUp, FiAlertCircle, FiBriefcase, F
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { toJsonResumeFormat, aiApplyVerbs, analyzeAts, fetchAtsScore, getResume, getJsonResume } from '@/services/resumeApi';
+import toast from 'react-hot-toast';
 
 interface ResumeAnalysisData {
   personalInfo: {
@@ -205,6 +206,130 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
     setKeywords(Array.from(kw).slice(0, 30));
   }, [isOpen, resumeData]);
 
+  // === Career Progression Analysis ===
+  const careerPaths = useMemo(() => {
+    const allSkills = new Set(resumeData.skills.map(s => s.toLowerCase()));
+    const allTitles = resumeData.experience.map(e => (e.title || '').toLowerCase());
+    const allText = [...resumeData.skills, ...resumeData.experience.map(e => e.title), resumeData.summary].filter(Boolean).join(' ').toLowerCase();
+
+    const has = (kw: string) => allText.includes(kw.toLowerCase());
+    const hasSkill = (kw: string) => [...allSkills].some(s => s.includes(kw) || kw.includes(s));
+
+    interface Path { title: string; demand: string; boost: string; skills: string[]; match: number; }
+
+    // Detect domain from skills/experience
+    const isFrontend = hasSkill('react') || hasSkill('angular') || hasSkill('vue') || hasSkill('html') || hasSkill('css') || hasSkill('javascript');
+    const isBackend = hasSkill('python') || hasSkill('django') || hasSkill('node') || hasSkill('java') || hasSkill('spring') || hasSkill('php') || hasSkill('sql');
+    const isFullStack = isFrontend && isBackend;
+    const isMobile = hasSkill('flutter') || hasSkill('react native') || hasSkill('swift') || hasSkill('kotlin');
+    const isDevOps = hasSkill('docker') || hasSkill('kubernetes') || hasSkill('aws') || hasSkill('ci/cd') || hasSkill('jenkins') || hasSkill('terraform');
+    const isData = hasSkill('machine learning') || hasSkill('data science') || hasSkill('tensorflow') || hasSkill('pytorch') || hasSkill('pandas') || hasSkill('numpy');
+    const isManagement = has('lead') || has('manager') || has('head') || has('director');
+
+    const paths: Path[] = [];
+
+    if (isFullStack || isBackend) {
+      paths.push({
+        title: 'Senior Full Stack Engineer',
+        demand: 'Very High Demand',
+        boost: '+$8,000–$15,000 annually',
+        skills: ['System Design', 'Microservices', 'AWS', 'CI/CD', 'PostgreSQL', 'TypeScript'],
+        match: isFullStack ? 95 : 80,
+      });
+      paths.push({
+        title: 'Cloud-Enabled Full Stack Developer',
+        demand: 'High Demand',
+        boost: '+$6,000–$10,000 annually',
+        skills: ['AWS Lambda', 'Serverless', 'Terraform', 'Redis', 'GraphQL', 'Docker'],
+        match: isFullStack ? 85 : 70,
+      });
+    }
+
+    if (isFrontend) {
+      paths.push({
+        title: 'Senior Frontend Engineer',
+        demand: 'High Demand',
+        boost: '+$5,000–$9,000 annually',
+        skills: ['Next.js', 'TypeScript', 'Tailwind CSS', 'Storybook', 'Webpack', 'Testing'],
+        match: isFrontend ? 90 : 70,
+      });
+    }
+
+    if (isDevOps || isBackend) {
+      paths.push({
+        title: 'DevOps Engineer',
+        demand: 'Very High Demand',
+        boost: '+$10,000–$18,000 annually',
+        skills: ['Docker', 'Kubernetes', 'Terraform', 'AWS/Azure', 'CI/CD Pipelines', 'Monitoring'],
+        match: isDevOps ? 92 : (isBackend ? 65 : 0),
+      });
+    }
+
+    if (isMobile) {
+      paths.push({
+        title: 'Senior Mobile Developer',
+        demand: 'High Demand',
+        boost: '+$7,000–$12,000 annually',
+        skills: ['Flutter', 'React Native', 'App Architecture', 'State Management', 'App Store Deploy'],
+        match: isMobile ? 90 : 70,
+      });
+    }
+
+    if (isData) {
+      paths.push({
+        title: 'Data Scientist / ML Engineer',
+        demand: 'Very High Demand',
+        boost: '+$12,000–$20,000 annually',
+        skills: ['Machine Learning', 'Python', 'SQL', 'Statistics', 'TensorFlow/PyTorch', 'Data Pipelines'],
+        match: isData ? 90 : 65,
+      });
+    }
+
+    if (isManagement) {
+      paths.push({
+        title: 'Engineering Manager',
+        demand: 'Established',
+        boost: '+$15,000–$25,000 annually',
+        skills: ['Team Leadership', 'Strategy', 'Budgeting', 'Agile', 'Technical Roadmap'],
+        match: isManagement ? 90 : 60,
+      });
+    }
+
+    if (isFrontend || isFullStack) {
+      paths.push({
+        title: 'Tech Lead',
+        demand: 'Growing',
+        boost: '+$10,000–$18,000 annually',
+        skills: ['System Design', 'Team Leadership', 'Code Review', 'Architecture', 'Mentoring'],
+        match: (isFullStack || isFrontend) ? 75 : 55,
+      });
+    }
+
+    // Fallback if nothing matched
+    if (paths.length === 0) {
+      const entryRole = resumeData.experience[0]?.title || 'Junior Developer';
+      paths.push({
+        title: `Mid-Level ${entryRole.replace(/junior/i, '').trim() || 'Engineer'}`,
+        demand: 'High Demand',
+        boost: '+$4,000–$8,000 annually',
+        skills: resumeData.skills.length > 0
+          ? resumeData.skills.slice(0, 5).map(s => `${s} (Advanced)`)
+          : ['System Design', 'Communication', 'Problem Solving', 'Version Control'],
+        match: 70,
+      });
+      paths.push({
+        title: 'Senior Software Engineer',
+        demand: 'Very High Demand',
+        boost: '+$8,000–$15,000 annually',
+        skills: ['System Design', 'Cloud Architecture', 'Microservices'],
+        match: 50,
+      });
+    }
+
+    // Sort by match score, take top 3
+    return paths.sort((a, b) => b.match - a.match).slice(0, 3);
+  }, [resumeData]);
+
   // === Navigate to Builder ===
   const navigateToBuilder = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
@@ -217,11 +342,15 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
   const handleImplementAll = useCallback(async () => {
     setImplementingAll(true);
     try {
-      await aiApplyVerbs({
+      const res = await aiApplyVerbs({
         resume: jsonResume as any,
         action_verb_upgrades: verbUpgrades.map(v => ({ from: v.from, to: v.to })),
       });
-    } catch { /* ignore */ }
+      if (res?.resume) {
+        sessionStorage.setItem('ai_verb_upgrades_result', JSON.stringify(res.resume));
+        toast.success('Verb upgrades applied! Open builder to save.');
+      }
+    } catch { toast.error('Failed to implement verb upgrades'); }
     finally { setImplementingAll(false); }
   }, [jsonResume, verbUpgrades]);
 
@@ -365,7 +494,7 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
             <button
               onClick={handleApplyAll}
               disabled={applyingAll}
-              className="px-3 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-[10px] font-semibold rounded-lg hover:from-emerald-400 hover:to-teal-500 transition-all disabled:opacity-50 flex items-center gap-1.5 shadow-lg shadow-emerald-600/20"
+              className="px-3 py-2 bg-gradient-to-r from-indigo-400 to-purple-500 text-white text-[10px] font-semibold rounded-lg hover:from-indigo-500 hover:to-purple-600 transition-all disabled:opacity-50 flex items-center gap-1.5 shadow-lg shadow-purple-500/30"
             >
               {applyingAll ? <FiLoader className="animate-spin" size={12} /> : <FiZap size={12} />}
               {applyingAll ? 'Applying...' : 'Apply All AI'}
@@ -463,41 +592,58 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
 
 
             {/* 9. AI Career Progression Hub */}
-            <div className="bg-gray-50 rounded-2xl border border-gray-200 p-4 sm:p-5">
-              <h3 className="text-gray-900 font-semibold text-sm mb-4 flex items-center gap-2">
-                <FiBriefcase className="text-purple-400" size={14} />
-                AI Career Progression Hub
-              </h3>
+            <div className="bg-gradient-to-br from-purple-50 via-white to-indigo-50 rounded-2xl border border-purple-200/60 p-4 sm:p-5 shadow-sm">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center shadow-md shadow-purple-500/20">
+                  <FiBriefcase className="text-white" size={15} />
+                </div>
+                <div>
+                  <h3 className="text-gray-900 font-semibold text-sm">AI Career Progression Hub</h3>
+                  <p className="text-[10px] text-gray-400">
+                    Higher-paying target roles mapped from your profile
+                  </p>
+                </div>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  { title: 'Senior Software Engineer', demand: 'High Demand', boost: '+$25k avg. boost', skills: ['System Design', 'Cloud Architecture', 'Microservices'] },
-                  { title: 'Tech Lead', demand: 'Growing', boost: '+$35k avg. boost', skills: ['Team Leadership', 'System Design', 'Agile'] },
-                  { title: 'Engineering Manager', demand: 'Established', boost: '+$45k avg. boost', skills: ['Strategy', 'Team Leadership', 'Budgeting'] },
-                ].map((role, i) => (
-                  <div key={role.title} className="bg-white rounded-xl p-4 border border-gray-100 hover:border-purple-500/20 transition-colors cursor-pointer">
-                    <div className="flex items-start justify-between">
+                {careerPaths.length === 0 ? (
+                  <div className="col-span-2 text-center py-6 text-gray-400 text-xs">Analyzing your resume for career paths...</div>
+                ) : careerPaths.map((role, i) => {
+                  const demandColor =
+                    i === 0 ? 'from-emerald-500 to-teal-500' :
+                    i === 1 ? 'from-blue-500 to-indigo-500' :
+                    'from-purple-500 to-pink-500';
+                  const demandBg =
+                    i === 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                    i === 1 ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                    'bg-purple-50 text-purple-700 border-purple-200';
+                  const matchBarColor =
+                    i === 0 ? 'bg-gradient-to-r from-emerald-400 to-teal-500' :
+                    i === 1 ? 'bg-gradient-to-r from-blue-400 to-indigo-500' :
+                    'bg-gradient-to-r from-purple-400 to-pink-500';
+                  return (
+                    <div key={role.title} className="bg-white rounded-xl p-4 border border-gray-100 hover:border-purple-300/40 hover:shadow-md transition-all duration-200 group">
+                      <div className="flex items-start justify-between mb-2">
+                        <p className="text-gray-900 text-sm font-semibold">{role.title}</p>
+                        <span className={`text-[9px] font-bold tabular-nums ${i === 0 ? 'text-emerald-600' : i === 1 ? 'text-blue-600' : 'text-purple-600'}`}>{role.match}%</span>
+                      </div>
+                      <div className="w-full h-1.5 bg-gray-100 rounded-full mb-3 overflow-hidden">
+                        <div className={`h-full rounded-full ${matchBarColor} transition-all duration-500`} style={{ width: `${role.match}%` }} />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                        <span className={`px-1.5 py-0.5 text-[8px] font-semibold rounded-md border ${demandBg}`}>{role.demand}</span>
+                        <span className="text-[9px] text-gray-500 font-medium">{role.boost}</span>
+                      </div>
                       <div>
-                        <p className="text-gray-900 text-sm font-medium">{role.title}</p>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className={`px-1.5 py-0.5 text-[9px] font-semibold rounded border ${
-                            i === 0 ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
-                            i === 1 ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
-                            'bg-purple-500/10 text-purple-400 border-purple-500/20'
-                          }`}>{role.demand}</span>
-                          <span className="text-[10px] text-gray-600">{role.boost}</span>
+                        <p className="text-[8px] text-gray-400 uppercase tracking-widest mb-1.5 font-semibold">Skills to Add</p>
+                        <div className="flex flex-wrap gap-1">
+                          {role.skills.map(sk => (
+                            <span key={sk} className="px-1.5 py-0.5 bg-purple-500/8 text-purple-600 text-[8px] font-medium rounded-md border border-purple-200/50">{sk}</span>
+                          ))}
                         </div>
                       </div>
                     </div>
-                    <div className="mt-3">
-                      <p className="text-[9px] text-gray-500 uppercase tracking-wider mb-1.5">Recommended Skills</p>
-                      <div className="flex flex-wrap gap-1">
-                        {role.skills.map(sk => (
-                          <span key={sk} className="px-1.5 py-0.5 bg-purple-500/10 text-purple-400 text-[9px] rounded border border-purple-500/20">{sk}</span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -528,23 +674,7 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
                     Based on contact info, work history, quantification, keywords and structure.
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2 mt-3 justify-center">
-                  <button onClick={async () => {
-                    try {
-                      const jsonData = toJsonResumeFormat(resumeData as any);
-                      const result = await analyzeAts({ resume: jsonData });
-                      if (result) toast.success(`ATS score: ${result.overall_score}`);
-                      else toast.error('Analyze failed');
-                    } catch { toast.error('API unavailable'); }
-                  }} className="px-3 py-1.5 text-[10px] font-bold text-purple-600 bg-purple-50 border border-purple-200 rounded-full hover:bg-purple-100 transition-colors">
-                    Analyze via API
-                  </button>
-                  <button onClick={async () => {
-                    try { const data = await getResume(uploadId); toast.success('Resume data fetched!'); console.log(data); } catch { toast.error('Failed to fetch resume'); }
-                  }} className="px-3 py-1.5 text-[10px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-200 rounded-full hover:bg-indigo-100 transition-colors">
-                    Fetch Resume Data
-                  </button>
-                </div>
+
                 {atsResult.feedback.length > 0 && (
                   <div className="flex flex-wrap justify-center gap-2 mt-4">
                     {atsResult.feedback.slice(0, 3).map((f, i) => (
