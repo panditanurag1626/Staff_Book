@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const API_ORIGIN = process.env.RESUME_API_ORIGIN || 'https://resume.codekrafters.co.in';
+const API_ORIGIN = process.env.RESUME_API_ORIGIN || 'https://resume-pro-vqfs.vercel.app';
 
 export async function GET(
   request: NextRequest,
