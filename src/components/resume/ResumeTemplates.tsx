@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
-import { resumeApiClient, templatePreviewUrl, printTemplate, downloadTemplatePdf, renderTemplateHtml, openHtmlWindow, openHtmlPrintWindow, withResumeApiBase, toJsonResumeFormat } from '@/services/resumeApi';
+import { resumeApiClient, templatePreviewUrl, printTemplate, downloadTemplatePdf, renderTemplateHtml, openHtmlWindow, openHtmlPrintWindow, withResumeApiBase, toJsonResumeFormat, getTemplates, getTemplate, getTemplateCategories } from '@/services/resumeApi';
 import { FALLBACK_TEMPLATES } from '@/lib/api/templates-fallback';
 import { THEME } from '../../styles/theme';
 import Card from '../shared/Card';
@@ -46,6 +46,8 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>('');
   const { user } = useAuth();
   const TEMPLATES_PER_PAGE = 12;
 
@@ -61,11 +63,8 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
       setSelectedTemplate(found);
       return;
     }
-    resumeApiClient
-      .get(`/api/templates/${templateIdParam}`)
-      .then((res) => {
-        if (res.data?.data) setSelectedTemplate(res.data.data);
-      })
+    getTemplate(templateIdParam)
+      .then((tpl) => { if (tpl) setSelectedTemplate(tpl); })
       .catch(() => { /* fall back to grid */ });
   }, [templates, templateIdParam]);
 
@@ -290,10 +289,7 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
     try {
       setLoading(true);
       setError(null);
-      const response = await resumeApiClient.get('/api/templates', {
-        params: { page: currentPage, limit: TEMPLATES_PER_PAGE },
-      });
-      const payload = response.data?.data;
+      const payload = await getTemplates(currentPage, TEMPLATES_PER_PAGE);
       if (payload && Array.isArray(payload.templates)) {
         setTemplates(payload.templates);
         setTotalCount(payload.total ?? payload.templates.length);
@@ -301,17 +297,15 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
       } else {
         throw new Error('Invalid response format');
       }
-    } catch (err: any) {
-      if (retries > 0 && err?.response?.status === 429) {
+    } catch (_err: any) {
+      if (retries > 0 && _err?.response?.status === 429) {
         const delay = (3 - retries) * 2000;
         await new Promise(r => setTimeout(r, delay));
         return fetchTemplates(retries - 1);
       }
-      // Fallback: load hardcoded templates so the page is never empty
       setTemplates(FALLBACK_TEMPLATES as any);
       setTotalCount(FALLBACK_TEMPLATES.length);
       setTotalPages(Math.max(1, Math.ceil(FALLBACK_TEMPLATES.length / TEMPLATES_PER_PAGE)));
-      setError('offline');
     } finally {
       setLoading(false);
     }
@@ -319,6 +313,7 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
 
   useEffect(() => {
     fetchTemplates();
+    getTemplateCategories().then(cats => setCategories(cats)).catch(() => {});
   }, [fetchTemplates]);
 
   if (loading) {
@@ -401,6 +396,20 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
                 >
                   Download PDF
                 </button>
+                <button
+                  onClick={async () => {
+                    if (!selectedTemplate || !uploadId) return;
+                    const groupedData = buildGroupedDataFromStorage(uploadId);
+                    const jsonResume = groupedData ? toJsonResumeFormat(groupedData) : null;
+                    const body = jsonResume ? { data: jsonResume } : { upload_id: uploadId };
+                    try {
+                      await printTemplate(selectedTemplate.id, body);
+                    } catch { toast.error('Print failed'); }
+                  }}
+                  className="px-6 py-3 bg-white border-2 border-purple-600 text-purple-600 font-bold rounded-xl hover:bg-purple-50 transition-colors"
+                >
+                  Print
+                </button>
               </div>
             )}
           </Card>
@@ -411,8 +420,16 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
 
   return (
     <div className={`space-y-6 ${THEME.layout.spacing.xl}`}>
-      <div className="flex items-center justify-end">
-        <div className="text-sm text-gray-500">
+      <div className="flex items-center justify-between">
+        {categories.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setSelectedCategory('')} className={`px-3 py-1 text-xs font-medium rounded-full transition-colors ${!selectedCategory ? 'bg-purple-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>All</button>
+            {categories.map(cat => (
+              <button key={cat} onClick={() => setSelectedCategory(cat)} className={`px-3 py-1 text-xs font-medium rounded-full transition-colors ${selectedCategory === cat ? 'bg-purple-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>{cat}</button>
+            ))}
+          </div>
+        )}
+        <div className="text-sm text-gray-500 ml-auto">
           Total: {totalCount}
         </div>
       </div>

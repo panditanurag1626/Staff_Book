@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const API_ORIGIN = process.env.RESUME_API_ORIGIN || 'https://resume-pro-vqfs.vercel.app';
+const API_ORIGIN = process.env.RESUME_API_ORIGIN || 'https://resume.codekrafters.co.in';
 
 export async function GET(
   request: NextRequest,
@@ -21,16 +21,6 @@ export async function GET(
     if (ct) headers['Content-Type'] = ct;
 
     const res = await fetch(url, { method: 'GET', headers });
-    if (res.status >= 500) {
-      // Upstream error — return graceful fallback
-      if (pathname.startsWith('/api/templates') || pathname === '/api/ats-analyze' || pathname === '/api/jd-match') {
-        return NextResponse.json({ status: 200, data: null });
-      }
-      return NextResponse.json(
-        { error: 'Upstream error', message: `Upstream returned ${res.status}` },
-        { status: 502 },
-      );
-    }
     const body = await res.arrayBuffer();
 
     return new NextResponse(body, {
@@ -41,11 +31,6 @@ export async function GET(
       },
     });
   } catch (err: any) {
-    const pathname = '/' + (await params).path.join('/');
-    // Return empty success for common endpoints when upstream is down
-    if (pathname.startsWith('/api/templates') || pathname === '/api/ats-analyze' || pathname === '/api/jd-match') {
-      return NextResponse.json({ status: 200, data: null });
-    }
     return NextResponse.json(
       { error: 'Proxy error', message: err?.message },
       { status: 502 },
@@ -82,16 +67,6 @@ export async function POST(
       body: body as any,
     });
 
-    if (res.status >= 500) {
-      if (pathname === '/api/ats-analyze' || pathname === '/api/jd-match') {
-        return NextResponse.json({ status: 200, data: null });
-      }
-      return NextResponse.json(
-        { error: 'Upstream error', message: `Upstream returned ${res.status}` },
-        { status: 502 },
-      );
-    }
-
     const responseBody = await res.arrayBuffer();
 
     return new NextResponse(responseBody, {
@@ -102,10 +77,6 @@ export async function POST(
       },
     });
   } catch (err: any) {
-    const pathname = '/' + (await params).path.join('/');
-    if (pathname === '/api/ats-analyze' || pathname === '/api/jd-match') {
-      return NextResponse.json({ status: 200, data: null });
-    }
     return NextResponse.json(
       { error: 'Proxy error', message: err?.message },
       { status: 502 },

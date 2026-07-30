@@ -13,6 +13,7 @@ import { db } from '@/lib/firebase';
 import { ref, onValue, set, update, serverTimestamp, onDisconnect } from 'firebase/database';
 import toast from 'react-hot-toast';
 import { userService } from '@/lib/api/services/userService';
+import { commonService } from '@/lib/api/services/commonService';
 
 
 
@@ -31,6 +32,14 @@ export default function MessageWidget() {
 
   const [reportModalData, setReportModalData] = useState<{ isOpen: boolean; userId: string | null; reason: string }>({ isOpen: false, userId: null, reason: '' });
   const [isReporting, setIsReporting] = useState(false);
+  const [predefinedChats, setPredefinedChats] = useState<string[]>([]);
+
+  useEffect(() => {
+    commonService.getPredefinedChats().then(res => {
+      const data = res?.data?.data || [];
+      setPredefinedChats(Array.isArray(data) ? data.map((c: any) => c.text || c.chat || c) : []);
+    }).catch(() => {});
+  }, []);
 
   const formatChatTime = (timestamp: number | undefined) => {
     if (!timestamp) return '';
@@ -88,15 +97,34 @@ export default function MessageWidget() {
     try {
       const chatId = getChatId(pId);
       const chatRef = ref(db, `chats/${chatId}`);
-      await update(chatRef, {
-        isBlocked: true,
-        blockedBy: myUid
-      });
+      await update(chatRef, { isBlocked: true, blockedBy: myUid });
+      await userService.blockUser({ blocked_user_id: Number(pId) } as any).catch(() => {});
       toast.success("User blocked successfully");
     } catch (error) {
       console.error(error);
       toast.error("Failed to block user");
     }
+  };
+
+  const handleUnblockUser = async (e: React.MouseEvent, pId: string) => {
+    e.stopPropagation();
+    setOpenMenuId(null);
+    try {
+      const chatId = getChatId(pId);
+      const chatRef = ref(db, `chats/${chatId}`);
+      await update(chatRef, { isBlocked: false, blockedBy: null });
+      await userService.unblockUser(Number(pId)).catch(() => {});
+      toast.success("User unblocked successfully");
+    } catch { toast.error("Failed to unblock user"); }
+  };
+
+  const handleRemoveReport = async (e: React.MouseEvent, pId: string) => {
+    e.stopPropagation();
+    setOpenMenuId(null);
+    try {
+      await userService.removeReportUser(Number(pId));
+      toast.success("Report removed");
+    } catch { toast.error("Failed to remove report"); }
   };
 
   useEffect(() => {

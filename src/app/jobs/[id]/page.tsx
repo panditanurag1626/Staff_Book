@@ -26,6 +26,8 @@ export default function JobDetailPage() {
     file: null as File | null
   });
   const [isApplying, setIsApplying] = useState(false);
+  const [zipDownloads, setZipDownloads] = useState<any[]>([]);
+  const [showZipModal, setShowZipModal] = useState(false);
 
   useEffect(() => {
     if (jobId) {
@@ -39,6 +41,7 @@ export default function JobDetailPage() {
       setError(null);
 
       const response = await jobService.getJobPost(Number(jobId));
+      jobService.getResumeZipDownloads(jobId).then(r => setZipDownloads(r?.data?.data || [])).catch(() => {});
 
       if (response.status === 200) {
         const jobData = response.data.job_post;

@@ -81,6 +81,13 @@ const Connections: React.FC = () => {
     }
   }, [activeTab, useAPI, user]);
 
+  const [allConnections, setAllConnections] = useState<any[]>([]);
+  useEffect(() => {
+    if (user) {
+      connectionService.getAllConnections().then(r => { const items = r?.data?.data?.items || r?.data?.connections || []; setAllConnections(items); }).catch(() => {});
+    }
+  }, [user]);
+
   const fetchConnectionsData = async () => {
     try {
       setIsLoadingAPI(true);
@@ -346,6 +353,18 @@ const Connections: React.FC = () => {
       setIsReporting(false);
     }
   };
+
+  // API search users
+  const [apiSearchResults, setApiSearchResults] = useState<any[]>([]);
+  const [searchingAPI, setSearchingAPI] = useState(false);
+
+  useEffect(() => {
+    if (!searchQuery || searchQuery.length < 3) { setApiSearchResults([]); return; }
+    const timer = setTimeout(async () => {
+      try { setSearchingAPI(true); const res = await connectionService.searchUsers(searchQuery); setApiSearchResults(res?.data?.data || []); } catch { setApiSearchResults([]); } finally { setSearchingAPI(false); }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // Filter based on search
   const filteredConnections = connections.filter(

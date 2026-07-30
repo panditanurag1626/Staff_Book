@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { userService } from '@/lib/api/services/userService';
 import { subscriptionService } from '@/lib/api/services/subscriptionService';
+import { commonService } from '@/lib/api/services/commonService';
+import { FiShield, FiUsers, FiEye } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import ProfileLayout from '@/components/shared/ProfileLayout';
 import { THEME } from '@/styles/theme';
@@ -31,6 +33,12 @@ export default function SettingsPage() {
   const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [showExpiredModal, setShowExpiredModal] = useState(false);
+  const [isSavingPhone, setIsSavingPhone] = useState(false);
+  const [phoneData, setPhoneData] = useState({ country_code: user?.country_code || '+91', phone: user?.phone || '' });
+  const [blockedUsers, setBlockedUsers] = useState<any[]>([]);
+  const [reportedUsers, setReportedUsers] = useState<any[]>([]);
+  const [showBlockedModal, setShowBlockedModal] = useState(false);
+  const [showReportedModal, setShowReportedModal] = useState(false);
 
   useEffect(() => {
     if (activeTab === 'billing') {
@@ -89,6 +97,34 @@ export default function SettingsPage() {
     } finally {
       setIsSavingName(false);
     }
+  };
+
+  const handleSavePhone = async () => {
+    if (!phoneData.phone) { toast.error('Phone number required.'); return; }
+    try {
+      setIsSavingPhone(true);
+      await userService.updateMobile({ country_code: phoneData.country_code, phone: phoneData.phone });
+      await userService.updateProfile({ country: user?.country || '', state: user?.state || '', city: user?.city || '' });
+      toast.success('Phone updated successfully!');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to update phone.');
+    } finally {
+      setIsSavingPhone(false);
+    }
+  };
+
+  const fetchBlockedUsers = async () => {
+    try {
+      const res = await userService.getBlockedUsers();
+      setBlockedUsers(res?.data?.data || []);
+    } catch { setBlockedUsers([]); }
+  };
+
+  const fetchReportedUsers = async () => {
+    try {
+      const res = await userService.getReportedUsers();
+      setReportedUsers(res?.data?.data || []);
+    } catch { setReportedUsers([]); }
   };
 
   const handleDeleteAccount = async () => {
@@ -165,6 +201,40 @@ export default function SettingsPage() {
           >
             {isSavingName ? 'Saving...' : 'Save Changes'}
           </button>
+        </div>
+      </section>
+
+      {/* Phone Number Card */}
+      <section className="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
+        <div className="p-6">
+          <h3 className={`text-xl font-bold ${THEME.colors.text.heading} mb-1`}>Phone Number</h3>
+          <p className={`${THEME.colors.text.secondary} text-sm mb-6`}>Update your mobile number for verification and contact.</p>
+          <div className="flex gap-3 max-w-md">
+            <input type="text" value={phoneData.country_code} onChange={(e) => setPhoneData({ ...phoneData, country_code: e.target.value })} className="w-24 ${THEME.components.input.default}" placeholder="+91" />
+            <input type="tel" value={phoneData.phone} onChange={(e) => setPhoneData({ ...phoneData, phone: e.target.value })} className="flex-1 ${THEME.components.input.default}" placeholder="Phone number" />
+          </div>
+        </div>
+        <div className="bg-gray-50 px-6 py-3 border-t border-gray-200 flex justify-between items-center">
+          <p className="text-xs text-gray-500">We'll never share your number.</p>
+          <button onClick={handleSavePhone} disabled={isSavingPhone || !phoneData.phone} className="bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg text-sm font-medium transition-colors">
+            {isSavingPhone ? 'Saving...' : 'Update Phone'}
+          </button>
+        </div>
+      </section>
+
+      {/* Blocked / Reported Users */}
+      <section className="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
+        <div className="p-6">
+          <h3 className={`text-xl font-bold ${THEME.colors.text.heading} mb-1`}>Privacy & Moderation</h3>
+          <p className={`${THEME.colors.text.secondary} text-sm mb-4`}>Manage blocked users and view reports.</p>
+          <div className="flex flex-wrap gap-3">
+            <button onClick={() => { fetchBlockedUsers(); setShowBlockedModal(true); }} className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+              <FiShield size={16} className="text-gray-500" /> View Blocked Users
+            </button>
+            <button onClick={() => { fetchReportedUsers(); setShowReportedModal(true); }} className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+              <FiEye size={16} className="text-gray-500" /> View Reported Users
+            </button>
+          </div>
         </div>
       </section>
 
@@ -546,6 +616,58 @@ export default function SettingsPage() {
           animation: fadeIn 0.3s ease-out forwards;
         }
       `}</style>
+
+      {/* Blocked Users Modal */}
+      {showBlockedModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-fadeIn p-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden relative" onClick={e => e.stopPropagation()}>
+            <button onClick={() => setShowBlockedModal(false)} className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"><FiX size={20} /></button>
+            <div className="p-6 pt-8">
+              <h3 className="text-xl font-bold text-gray-900 mb-4">Blocked Users</h3>
+              {blockedUsers.length === 0 ? (
+                <p className="text-gray-500 text-sm">No blocked users.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100 max-h-80 overflow-y-auto">
+                  {blockedUsers.map((u: any, i: number) => (
+                    <li key={i} className="py-3 flex items-center justify-between">
+                      <span className="text-sm font-medium text-gray-800">{u.name || u.first_name || `User #${u.id}`}</span>
+                      <button onClick={async () => {
+                        try { await userService.unblockUser(u.id); fetchBlockedUsers(); toast.success('User unblocked'); } catch { toast.error('Failed to unblock'); }
+                      }} className="text-xs font-medium text-purple-600 hover:text-purple-700">Unblock</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reported Users Modal */}
+      {showReportedModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-fadeIn p-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden relative" onClick={e => e.stopPropagation()}>
+            <button onClick={() => setShowReportedModal(false)} className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"><FiX size={20} /></button>
+            <div className="p-6 pt-8">
+              <h3 className="text-xl font-bold text-gray-900 mb-4">Reported Users</h3>
+              {reportedUsers.length === 0 ? (
+                <p className="text-gray-500 text-sm">No reported users.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100 max-h-80 overflow-y-auto">
+                  {reportedUsers.map((u: any, i: number) => (
+                    <li key={i} className="py-3 flex items-center justify-between">
+                      <span className="text-sm font-medium text-gray-800">{u.name || u.first_name || `User #${u.id}`}</span>
+                      <button onClick={async () => {
+                        try { await userService.removeReportUser(u.id); fetchReportedUsers(); toast.success('Report removed'); } catch { toast.error('Failed to remove report'); }
+                      }} className="text-xs font-medium text-purple-600 hover:text-purple-700">Remove Report</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete Account Confirmation Modal */}
       {isDeleteModalOpen && (

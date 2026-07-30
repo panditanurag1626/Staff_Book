@@ -10,10 +10,11 @@ import PostActionsModal from './PostActionsModal';
 import { THEME } from '../../../styles/theme';
 import Card from '../../shared/Card';
 import ConnectButton from '../../shared/ConnectButton';
-import { likePost, unlikePost, repostPost, getPostComments, createComment } from '../../../lib/api/services/postService';
+import { likePost, unlikePost, repostPost, getPostComments, createComment, getPostLikes } from '../../../lib/api/services/postService';
 import { type PostComment } from '../../../lib/api/types/post.types';
 import { useAuth } from '../../../context/AuthContext';
 import { deleteComment as apiDeleteComment } from '../../../lib/api/services/postService';
+import { commonService } from '../../../lib/api/services/commonService';
 import { connectionService } from '../../../lib/api/services/connectionService';
 import { sendNotificationToUser, notifyPostInteraction } from '../../../lib/firebaseNotifications';
 import toast from 'react-hot-toast';
@@ -147,10 +148,21 @@ const PostCard: React.FC<PostCardProps> = ({ post, onPostUpdate }) => {
   const [showShareModal, setShowShareModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [showLikesModal, setShowLikesModal] = useState(false);
+  const [likesList, setLikesList] = useState<any[]>([]);
+  const [loadingLikes, setLoadingLikes] = useState(false);
+  const [predefinedComments, setPredefinedComments] = useState<string[]>([]);
 
   useEffect(() => {
     setMounted(true);
     return () => setMounted(false);
+  }, []);
+
+  useEffect(() => {
+    commonService.getPredefinedComments().then(res => {
+      const data = res?.data?.data || [];
+      setPredefinedComments(Array.isArray(data) ? data.map((c: any) => c.comment || c.text || c) : []);
+    }).catch(() => {});
   }, []);
 
   // Format connection_status for display: remove underscores, capitalise first word
@@ -591,6 +603,14 @@ const PostCard: React.FC<PostCardProps> = ({ post, onPostUpdate }) => {
                   <span className="text-sm font-medium text-gray-700">{likesCount}</span>
                   <span className="text-sm font-medium text-gray-700">Like</span>
                 </button>
+                {/* View Likes */}
+                <button onClick={async () => {
+                  setLoadingLikes(true); setShowLikesModal(true);
+                  try { const res = await getPostLikes(parseInt(post.id)); setLikesList(res?.data?.data || []); } catch { setLikesList([]); }
+                  setLoadingLikes(false);
+                }} className="text-[10px] font-medium text-gray-400 hover:text-purple-500 transition-colors" title="View who liked this">
+                  View Likes
+                </button>
 
                 {/* Comment */}
                 <button
@@ -693,10 +713,46 @@ const PostCard: React.FC<PostCardProps> = ({ post, onPostUpdate }) => {
                   )}
                 </button>
               </div>
+              {predefinedComments.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {predefinedComments.slice(0, 5).map((text: string, i: number) => (
+                    <button key={i} onClick={() => { setNewComment(text); }} className="px-2.5 py-1 text-[10px] font-medium text-gray-500 bg-gray-50 border border-gray-200 rounded-full hover:bg-purple-50 hover:text-purple-600 hover:border-purple-200 transition-colors">
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
       </Card>
+
+      {/* Likes Modal */}
+      {showLikesModal && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={() => setShowLikesModal(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-gray-900">Likes</h3>
+              <button onClick={() => setShowLikesModal(false)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500"><FiX size={18} /></button>
+            </div>
+            {loadingLikes ? (
+              <div className="flex justify-center py-8"><span className="w-6 h-6 border-2 border-purple-600 border-t-transparent rounded-full animate-spin" /></div>
+            ) : likesList.length > 0 ? (
+              <ul className="divide-y divide-gray-100 max-h-72 overflow-y-auto">
+                {likesList.map((u: any, i: number) => (
+                  <li key={i} className="py-2.5 flex items-center gap-3">
+                    <img src={u.picture || u.image || "/images/user_profile_placeholder.jpeg"} alt="" className="w-8 h-8 rounded-full object-cover bg-gray-100" />
+                    <span className="text-sm font-medium text-gray-800">{u.first_name || u.name || `User ${u.id}`} {u.last_name || ''}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-center text-sm text-gray-500 py-6">No likes yet.</p>
+            )}
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* Post Actions Modal */}
       <PostActionsModal

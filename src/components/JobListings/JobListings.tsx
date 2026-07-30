@@ -77,6 +77,27 @@ export default function JobListings() {
     console.log('Filter changed:', filterValue, value);
   };
 
+  const [appliedJobs, setAppliedJobs] = useState<JobListing[]>([]);
+  const [showApplied, setShowApplied] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (showApplied) {
+      jobService.getAppliedJobPosts().then(res => {
+        const items = res?.data?.data?.items || [];
+        setAppliedJobs(items.map(mapAPIToJobListing));
+      }).catch(() => {});
+    }
+  }, [showApplied]);
+
+  const [legacySearchedJobs, setLegacySearchedJobs] = useState<JobListing[]>([]);
+  useEffect(() => {
+    if (!searchQuery || searchQuery.length < 3) { setLegacySearchedJobs([]); return; }
+    const timer = setTimeout(async () => {
+      try { const res = await jobService.searchJobPosts(searchQuery); const items = res?.data?.data?.items || []; setLegacySearchedJobs(items.map(mapAPIToJobListing)); } catch { setLegacySearchedJobs([]); } }, 500);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   const handleApplyJob = (id: string) => {
     console.log('Apply job:', id);
   };

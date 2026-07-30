@@ -555,6 +555,14 @@ const MeetingModal: React.FC<MeetingModalProps> = ({
               >
                 {submitting ? 'Scheduling...' : 'Send Request'}
               </button>
+              <button
+                onClick={async () => {
+                  try { await meetService.createMeet(); toast.success('Quick meeting room created!'); } catch { toast.error('Failed to create meeting'); }
+                }}
+                className="w-full mt-2 py-2 text-xs font-bold text-indigo-600 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition-colors"
+              >
+                Quick Create Room
+              </button>
             </div>
           )}
 

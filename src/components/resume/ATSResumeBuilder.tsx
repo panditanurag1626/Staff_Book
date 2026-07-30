@@ -1526,6 +1526,34 @@ export default function ATSResumeBuilder() {
                     >
                       <FiDownload size={16} /> Download PDF
                     </button>
+                    <button
+                      onClick={async () => {
+                        if (!templateId) { toast.error('Select a template first'); return; }
+                        try {
+                          const body = { data: toJsonResumeFormat(getGroupedData()) };
+                          await generateTemplatePdf(templateId, body);
+                          toast.success('PDF generated via API');
+                        } catch { toast.error('PDF generation failed'); }
+                      }}
+                      className="px-3 py-1.5 text-xs flex items-center gap-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50"
+                      title="Generate PDF via API"
+                    >
+                      <FiDownload size={16} /> API PDF
+                    </button>
+                    <button
+                      onClick={async () => {
+                        try {
+                          setSchemaLoading(true);
+                          const schema = await fetchSchema();
+                          setSchemaLoading(false);
+                          alert(JSON.stringify(schema, null, 2).slice(0, 3000));
+                        } catch { setSchemaLoading(false); toast.error('Failed to fetch schema'); }
+                      }}
+                      disabled={schemaLoading}
+                      className="px-3 py-1.5 text-xs flex items-center gap-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      {schemaLoading ? 'Loading...' : 'Schema'}
+                    </button>
                   </div>
                 </div>
               </Card.Header>
@@ -1859,8 +1887,19 @@ function LivePreview({
         }
       } catch (err) {
         if (!cancelled) {
-          setFailed(true);
-          setHtml("");
+          try {
+            const jsonResume = toJsonResumeFormat(JSON.parse(dataKey));
+            const raw = await renderTemplateHtmlRaw(templateId, { data: jsonResume });
+            if (!cancelled) {
+              setHtml(withResumeApiBase(raw));
+              setFailed(false);
+            }
+          } catch {
+            if (!cancelled) {
+              setFailed(true);
+              setHtml("");
+            }
+          }
         }
       } finally {
         if (!cancelled) setLoading(false);

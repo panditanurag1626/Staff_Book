@@ -360,7 +360,7 @@ export async function matchJobDescription(
 
 /** POST /api/ai-generate-text — AI-generate achievement bullets (local route) */
 export async function aiGenerateText(
-  body: { resume: Record<string, unknown>; attempt_number?: number },
+  body: { resume: Record<string, unknown>; attempt_number?: number; job_description?: string },
 ): Promise<Record<string, unknown>> {
   const { data } = await axios.post('/api/ai-generate-text', body);
   return data?.data ?? data;

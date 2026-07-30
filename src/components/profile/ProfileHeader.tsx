@@ -8,6 +8,7 @@ import { SITE_CONFIG } from '../../constants/siteconfig';
 import { FiMessageCircle, FiUserPlus, FiLoader, FiClock, FiCheck, FiUserCheck, FiX, FiShare2 } from "react-icons/fi";
 import { FaWhatsapp, FaLinkedinIn, FaFacebookF } from 'react-icons/fa';
 import { connectionService } from "@/lib/api/services/connectionService";
+import { followerService } from "@/lib/api/services/followerService";
 import { sendNotificationToUser } from "@/lib/firebaseNotifications";
 import { useAuth } from '@/context/AuthContext';
 import { THEME } from '../../styles/theme';
@@ -585,7 +586,7 @@ export default function ProfileHeader({ readOnly = false, userData, profileData 
 
               {/* Connection Action Buttons */}
               {readOnly && !isOwnProfile && currentUser && (
-                <div className="flex items-center gap-3 mt-2 mb-2 px-1">
+                <div className="flex items-center gap-3 mt-2 mb-2 px-1 flex-wrap">
                   {/* Message Button - only when connected */}
                   {connectionStatus === 'connected' && (
                     <button
@@ -628,6 +629,25 @@ export default function ProfileHeader({ readOnly = false, userData, profileData 
                       {formatConnectionStatus(connectionStatus)}
                     </div>
                   )}
+
+                  {/* Block / Report Buttons for other users */}
+                  {displayUser?.id && (
+                    <>
+                      <button onClick={async () => {
+                        if (!confirm('Block this user?')) return;
+                        try { await userService.blockUser({ blocked_user_id: Number(displayUser.id) } as any); toast.success('User blocked!'); } catch { toast.error('Failed to block user.'); }
+                      }} className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
+                        Block
+                      </button>
+                      <button onClick={async () => {
+                        const reason = prompt('Reason for report:');
+                        if (!reason) return;
+                        try { await userService.reportUser({ reported_user_id: Number(displayUser.id), reason } as any); toast.success('User reported!'); } catch { toast.error('Failed to report user.'); }
+                      }} className="flex items-center gap-1 px-3 py-2 text-xs font-medium text-orange-600 border border-orange-200 rounded-lg hover:bg-orange-50 transition-colors">
+                        Report
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -635,6 +655,13 @@ export default function ProfileHeader({ readOnly = false, userData, profileData 
         </div>
 
         <ProfileSummary profileData={profileData ?? userData} readOnly={readOnly} />
+        {!readOnly && displayUser?.id && (
+          <button onClick={async () => {
+            try { const res = await followerService.getMyFollowers(Number(displayUser.id)); const data = res?.data?.data || []; const list = Array.isArray(data) ? data : []; alert(`Followers (${list.length}):\n${list.slice(0, 10).map((f: any) => f.name || f.first_name || `User #${f.id}`).join('\n')}${list.length > 10 ? '\n...' : ''}`); } catch { toast.error('Failed to fetch followers'); }
+          }} className="text-xs font-medium text-gray-400 hover:text-purple-500 transition-colors">
+            View Followers
+          </button>
+        )}
         <BasicDetails profileData={profileData ?? userData} readOnly={readOnly} onEdit={handleEditBasicDetails} />
         {/* Subtle separator */}
         <div className="w-full h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent"></div>

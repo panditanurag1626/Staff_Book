@@ -5,7 +5,7 @@ import PostCard from './feed/PostCard';
 import { THEME } from '../../styles/theme';
 import StorySection from '../shared/StorySection';
 import MobileMapCard from './MobileMapCard';
-import { postService } from '../../lib/api/services/postService';
+import { postService, searchPosts, getPost } from '../../lib/api/services/postService';
 import { storyService } from '../../lib/api/services/storyService';
 import ReelSection from "../shared/ReelSection";
 import SponsoredBanner from "./feed/SponsoredBanner";
@@ -20,6 +20,23 @@ const Networking: React.FC<NetworkingProps> = ({ onToggleSidebar }) => {
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+  const [searchQ, setSearchQ] = useState('');
+  const [searchedPosts, setSearchedPosts] = useState<any[]>([]);
+  const [singlePost, setSinglePost] = useState<any>(null);
+  const [singlePostId, setSinglePostId] = useState('');
+
+  useEffect(() => {
+    if (!searchQ || searchQ.length < 3) { setSearchedPosts([]); return; }
+    const timer = setTimeout(async () => {
+      try { const res = await searchPosts(searchQ); setSearchedPosts(res?.data?.data?.post?.items || []); } catch { setSearchedPosts([]); }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [searchQ]);
+
+  useEffect(() => {
+    if (!singlePostId) { setSinglePost(null); return; }
+    getPost(Number(singlePostId)).then(res => setSinglePost(res?.data?.data?.post || null)).catch(() => setSinglePost(null));
+  }, [singlePostId]);
 
   // Fetch posts from API
   const fetchPosts = async (pageNum: number = 1) => {
