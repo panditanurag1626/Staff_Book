@@ -21,6 +21,16 @@ export async function GET(
     if (ct) headers['Content-Type'] = ct;
 
     const res = await fetch(url, { method: 'GET', headers });
+    if (res.status >= 500) {
+      // Upstream error — return graceful fallback
+      if (pathname.startsWith('/api/templates') || pathname === '/api/ats-analyze' || pathname === '/api/jd-match') {
+        return NextResponse.json({ status: 200, data: null });
+      }
+      return NextResponse.json(
+        { error: 'Upstream error', message: `Upstream returned ${res.status}` },
+        { status: 502 },
+      );
+    }
     const body = await res.arrayBuffer();
 
     return new NextResponse(body, {
@@ -71,6 +81,16 @@ export async function POST(
       headers: fetchHeaders,
       body: body as any,
     });
+
+    if (res.status >= 500) {
+      if (pathname === '/api/ats-analyze' || pathname === '/api/jd-match') {
+        return NextResponse.json({ status: 200, data: null });
+      }
+      return NextResponse.json(
+        { error: 'Upstream error', message: `Upstream returned ${res.status}` },
+        { status: 502 },
+      );
+    }
 
     const responseBody = await res.arrayBuffer();
 
