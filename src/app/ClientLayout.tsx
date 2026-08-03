@@ -7,19 +7,24 @@ import { useAuth } from "@/context/AuthContext";
 import MessageWidget from "@/components/shared/MessageWidget";
 import MobileBottomNav from "@/components/MobileBottomNav";
 
-// Reads useSearchParams() — must be inside a <Suspense> boundary for pages
-// that are statically prerendered (e.g. 404, legal pages).
-function LayoutChrome() {
-  const { user } = useAuth();
-  const router = useRouter();
+// useSearchParams() reads must be inside a <Suspense> boundary so pages that
+// are statically prerendered (e.g. 404, legal pages) still build.
+function useChromeState() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const isMeetingPage = pathname?.startsWith("/meeting");
   const isLandingPage = pathname === "/" || pathname === "/home";
   const resumeTab = searchParams.get("resumeTab");
   const isResumeBuilder = pathname?.startsWith("/profile/jobs") && (resumeTab === "builder" || resumeTab === "uploadBuilder" || resumeTab === "ats");
+  const hideChrome = isMeetingPage || isResumeBuilder;
+  return { hideChrome, isLandingPage };
+}
 
-  if (isMeetingPage || isResumeBuilder) return null;
+function LayoutHeader() {
+  const { hideChrome, isLandingPage } = useChromeState();
+  const router = useRouter();
+
+  if (hideChrome) return null;
 
   return (
     <>
@@ -34,6 +39,18 @@ function LayoutChrome() {
           </button>
         </div>
       )}
+    </>
+  );
+}
+
+function LayoutFooter() {
+  const { user } = useAuth();
+  const { hideChrome, isLandingPage } = useChromeState();
+
+  if (hideChrome) return null;
+
+  return (
+    <>
       <Footer showMobile={isLandingPage} />
       {!isLandingPage && <MobileBottomNav />}
       {user && <MessageWidget />}
@@ -46,13 +63,16 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const isLandingPage = pathname === "/" || pathname === "/home";
 
   return (
-    <>
+    <div className="min-h-screen flex flex-col">
       <Suspense fallback={null}>
-        <LayoutChrome />
+        <LayoutHeader />
       </Suspense>
-      <main className={`min-h-screen ${isLandingPage ? "" : "pb-[80px] lg:pb-0"}`}>
+      <main className={`flex-1 w-full ${isLandingPage ? "" : "pb-[80px] lg:pb-0"}`}>
         {children}
       </main>
-    </>
+      <Suspense fallback={null}>
+        <LayoutFooter />
+      </Suspense>
+    </div>
   );
 }
