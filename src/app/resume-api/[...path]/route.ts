@@ -35,8 +35,11 @@ async function proxy(request: NextRequest, params: Promise<{ path: string[] }>):
       'Content-Type': res.headers.get('content-type') || 'application/octet-stream',
       'Access-Control-Allow-Origin': '*',
     };
-    const contentLength = res.headers.get('content-length');
-    if (contentLength) responseHeaders['Content-Length'] = contentLength;
+    // Intentionally NOT copied: 'content-length' and 'content-encoding'.
+    // fetch() already decompressed the body, so forwarding the upstream
+    // (compressed) length/encoding would corrupt the response in the browser.
+    const cacheControl = res.headers.get('cache-control');
+    if (cacheControl) responseHeaders['Cache-Control'] = cacheControl;
 
     return new NextResponse(resBody, { status: res.status, headers: responseHeaders });
   } catch (err: any) {

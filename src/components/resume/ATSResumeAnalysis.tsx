@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { FiCheck, FiChevronDown, FiChevronUp, FiAlertCircle, FiBriefcase, FiCpu, FiArrowRight, FiArrowLeft, FiPlus, FiZap, FiLoader, FiFile, FiStar, FiCheckCircle, FiTarget, FiFileText } from 'react-icons/fi';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
+import apiClient from '@/lib/api/config';
 import { toJsonResumeFormat, aiApplyVerbs, aiGenerateText, matchJobDescription, analyzeAts, fetchAtsScore, getResume, getJsonResume } from '@/services/resumeApi';
 import toast from 'react-hot-toast';
 import Navbar from '@/components/Navbar';
@@ -41,7 +41,6 @@ interface ATSResumeAnalysisProps {
 
 const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, resumeData, uploadId, setResumeData }) => {
   const router = useRouter();
-  const { apiClient } = useAuth();
   const [verbUpgrades, setVerbUpgrades] = useState<Array<{ from: string; to: string }>>([
     { from: 'Developed a full stack web application', to: 'Engineered a full stack web application' },
     { from: 'Implemented features like room booking', to: 'Orchestrated feature implementation for room booking' },
@@ -172,9 +171,13 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
     setJdResult(null);
     try {
       const res = await matchJobDescription({ resume: jsonResume as any, job_description: jdText });
-      const data = res?.data ?? res;
-      if (data && data.match_score !== undefined) setJdResult(data);
-      else setJdResult(runLocalJdMatch(jdText));
+      const data = (res && typeof res === 'object' && 'data' in res ? (res as any).data : res) as Record<string, unknown> | null;
+
+      if (data && typeof data === 'object' && 'match_score' in data) {
+        setJdResult(data as Record<string, any>);
+      } else {
+        setJdResult(runLocalJdMatch(jdText));
+      }
     } catch {
       setJdResult(runLocalJdMatch(jdText));
     }
@@ -182,12 +185,15 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
   }, [jdText, jsonResume, runLocalJdMatch]);
 
   const handleGenerateJd = useCallback(async () => {
-    if (jdOptions.length >= 3) { toast.info("You've used all 3 generations."); return; }
+    if (jdOptions.length >= 3) { toast.success("You've used all 3 generations."); return; }
     setJdGenerating(true);
     try {
-      const body: Record<string, unknown> = { resume: jsonResume as any, attempt_number: jdOptions.length + 1 };
-      if (jdText.trim()) body.job_description = jdText;
-      if (jdBullet.trim()) body.bullet = jdBullet;
+      const body = {
+        resume: jsonResume as Record<string, unknown>,
+        attempt_number: jdOptions.length + 1,
+        ...(jdText.trim() ? { job_description: jdText } : {}),
+        ...(jdBullet.trim() ? { bullet: jdBullet } : {}),
+      };
       const res = await aiGenerateText(body);
       const text = (res?.generated_text || res?.text || "") as string;
       if (text) {

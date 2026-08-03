@@ -34,7 +34,7 @@ async function proxy(request: NextRequest): Promise<NextResponse> {
     upstream.headers.forEach((value, key) => {
       const lower = key.toLowerCase();
       if (
-        !["content-encoding", "transfer-encoding", "connection", "keep-alive", "host"].includes(lower)
+        !["content-encoding", "content-length", "transfer-encoding", "connection", "keep-alive", "host"].includes(lower)
       ) {
         responseHeaders[key] = value;
       }
