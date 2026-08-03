@@ -34,7 +34,7 @@ export default function NetworkSection() {
   {/* Right Image */}
   <div className="w-28 h-28 relative">
     <Image
-      src="/images/person.png"
+      src="/homePage/profile.png"
       alt="person"
       fill
       className="object-cover rounded-lg"
@@ -46,8 +46,8 @@ export default function NetworkSection() {
           {/* Right Image */}
           <div className="w-32 h-32 relative">
             <Image
-              src="/images/google-logo.png"
-              alt="person"
+              src="/homePage/google-logo.png"
+              alt="google logo"
               fill
               className="object-cover rounded-lg"
             />

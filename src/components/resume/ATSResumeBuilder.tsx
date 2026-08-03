@@ -114,6 +114,64 @@ interface ATSScore {
   };
 }
 
+// Merge split education entries (degree and institution often land in separate
+// entries when the PDF had them on separate lines) and clean common parse artifacts.
+function normalizeEducation(eduList: any[]): Array<{ id: string; degree: string; institution: string; location: string; graduationDate: string; gpa?: string }> {
+  const clean = (s: any) => String(s ?? '').replace(/\bundefined\b/gi, '').replace(/[|,]\s*$/, '').replace(/\s{2,}/g, ' ').trim();
+  const months = /(January|February|March|April|May|June|July|August|September|October|November|December)/i;
+  const normScore = (s: any) => String(s ?? '').replace(/\bundefined\b/gi, '').replace(/(\d)\s+[.]\s+(\d)/g, '$1.$2').replace(/\s{2,}/g, ' ').trim();
+
+  const merged: Array<{ id: string; degree: string; institution: string; location: string; graduationDate: string; gpa?: string }> = [];
+  for (const raw of (eduList || [])) {
+    const edu = {
+      id: raw.id || `edu_${Math.random().toString(36).slice(2, 8)}`,
+      degree: clean(raw.degree || raw.studyType || ''),
+      institution: clean(raw.institution || ''),
+      location: clean(raw.location || ''),
+      graduationDate: String(raw.graduationDate || raw.endDate || raw.end_year || '').trim(),
+      gpa: normScore(raw.gpa || raw.score || raw.grade || ''),
+    };
+    if (!edu.degree && !edu.institution && !edu.graduationDate && !edu.gpa) continue;
+
+    const prev = merged[merged.length - 1];
+    const prevNeedsInstitution = !!prev && !!prev.degree && !prev.institution;
+    if (prevNeedsInstitution && !edu.degree) {
+      prev.institution = prev.institution || edu.institution;
+      prev.location = prev.location || edu.location;
+      prev.graduationDate = prev.graduationDate || edu.graduationDate;
+      prev.gpa = prev.gpa || edu.gpa;
+      continue;
+    }
+    // Orphan institution line (no degree, no date, no score) is a wrapped
+    // continuation of the previous entry's institution, e.g. "...Inter" + "College"
+    if (!edu.degree && !prevNeedsInstitution && !edu.graduationDate && !edu.gpa) {
+      if (prev && edu.institution) {
+        prev.institution = prev.institution ? `${prev.institution} ${edu.institution}` : edu.institution;
+      }
+      continue;
+    }
+
+    merged.push(edu);
+  }
+
+  return merged.map((e) => {
+    let degree = e.degree;
+    const monthMatch = degree.match(new RegExp(`^(.*?)\\s+(?:${months.source})$`, 'i'));
+    if (monthMatch) degree = monthMatch[1].trim();
+
+    let institution = e.institution;
+    let gpa = e.gpa;
+    // Pull a trailing score out of the institution, e.g. "...University Prayagraj : 5 .15"
+    const scoreTail = institution.match(/(?:[\s,:|]*)((?:CGPA|GPA)\s*[:|]?\s*)?(\d+(?:\s*\.\s*\d+)?%?)\s*$/i);
+    if (scoreTail && scoreTail.index != null) {
+      const captured = scoreTail[1] ? `${scoreTail[1].trim()} ${scoreTail[2]}` : scoreTail[2];
+      institution = institution.slice(0, scoreTail.index).replace(/[\s,:|]*$/, '').trim();
+      gpa = gpa ? `${gpa} ${captured}` : captured;
+    }
+    return { ...e, degree, institution, gpa: normScore(gpa) };
+  });
+}
+
 export default function ATSResumeBuilder() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -233,7 +291,7 @@ export default function ATSResumeBuilder() {
       work_experience: safeArray(dataToUse.experience).map((exp: any) => ({
         job_title: exp.title ?? "",
         company: exp.company ?? "",
-        location: exp.location || "Remote",
+        location: exp.location || "",
         duration: `${exp.startDate ?? ""} - ${exp.current ? 'Present' : (exp.endDate ?? "")}`,
         start_date: exp.startDate ?? "",
         end_date: exp.current ? 'Present' : (exp.endDate ?? ""),
@@ -467,7 +525,7 @@ export default function ATSResumeBuilder() {
     const expHtml = (resumeData.experience || []).map(e => e?.title || e?.company ? `<div style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(e.title || '')}</div><div style="color:#6b7280;font-size:12px">${[e.company, e.startDate ? `${e.startDate} – ${e.current ? 'Present' : e.endDate || ''}` : ''].filter(Boolean).join(' · ')}</div>${e.description ? fmtDesc(e.description) : ''}</div>` : '').filter(Boolean).join('');
     const eduHtml = (resumeData.education || []).map(e => e?.degree || e?.institution ? `<div style="margin-bottom:4px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(e.degree || '')}</div><div style="color:#6b7280;font-size:12px">${[e.institution, e.graduationDate].filter(Boolean).join(' · ')}${e.gpa ? ` · <span style="font-weight:500">GPA: ${escHtml(e.gpa)}</span>` : ''}</div></div>` : '').filter(Boolean).join('');
     const skillsHtml = (resumeData.skills || []).length ? resumeData.skills.map(s => escHtml(s)).join(' &middot; ') : '';
-    const projHtml = (resumeData.projects || []).map((pr: any) => pr.name ? `<div style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(pr.name)}</div><div style="color:#6b7280;font-size:12px">${[pr.startDate, pr.endDate || 'Present'].filter(Boolean).join(' – ')}</div>${(pr.technologies || []).length ? `<div style="font-size:10px;color:#7c3aed;margin-top:1px">${pr.technologies.map(escHtml).join(' · ')}</div>` : ''}${pr.description ? fmtDesc(pr.description) : ''}${(pr.highlights || []).length ? pr.highlights.map((h: string) => `<div style="font-size:11px;color:#555;margin:1px 0 1px 16px">– ${escHtml(h)}</div>`).join('') : ''}</div>` : '').filter(Boolean).join('');
+    const projHtml = (resumeData.projects || []).map((pr: any) => pr.name ? `<div style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(pr.name)}</div><div style="color:#6b7280;font-size:12px">${[pr.startDate, pr.endDate || 'Present'].filter(Boolean).join(' – ')}</div>${(pr.technologies || []).length ? `<div style="font-size:10px;color:#7c3aed;margin-top:1px">${pr.technologies.map(escHtml).join(' · ')}</div>` : ''}${pr.description ? fmtDesc(pr.description) : ((pr.highlights || []).length ? pr.highlights.map((h: string) => `<div style="font-size:11px;color:#555;margin:1px 0 1px 16px">– ${escHtml(h)}</div>`).join('') : '')}</div>` : '').filter(Boolean).join('');
     const certHtml = (resumeData.certifications || []).map(c => c.name ? `<div style="margin-bottom:4px;font-size:12px"><strong>${escHtml(c.name)}</strong>${c.issuer ? ' — '+escHtml(c.issuer) : ''}${c.date ? ' · '+c.date : ''}</div>` : '').filter(Boolean).join('');
     const hasData = p.fullName || contactHtml || summaryHtml || expHtml || eduHtml || skillsHtml || projHtml || certHtml;
     const bodyContent = hasData
@@ -641,6 +699,27 @@ export default function ATSResumeBuilder() {
   }, [hasResumeData]);
   // Load saved resume data — first check for previously saved builder data,
   // then fall back to raw upload data, then check API if resume_id is present.
+  // Merge AI bullets sent from the Analysis page (ai_generated_bullets)
+  const mergePendingAiBullets = (data: ResumeData): ResumeData => {
+    try {
+      const bullets = sessionStorage.getItem('ai_generated_bullets');
+      if (!bullets) return data;
+      sessionStorage.removeItem('ai_generated_bullets');
+      const exp = data.experience || [];
+      if (exp.length === 0) {
+        return {
+          ...data,
+          experience: [{ id: `exp_${Date.now()}`, title: "", company: "", location: "", startDate: "", endDate: "", current: false, description: bullets }],
+        };
+      }
+      const updated = [...exp];
+      updated[0] = { ...updated[0], description: updated[0].description ? updated[0].description + "\n" + bullets : bullets };
+      return { ...data, experience: updated };
+    } catch {
+      return data;
+    }
+  };
+
   React.useEffect(() => {
     const id = uploadId || resumeId || builderId;
     const savedKey = id ? `resume_builder_data_${id}` : null;
@@ -723,7 +802,7 @@ export default function ATSResumeBuilder() {
           projects: (isJsonResume ? (parsed.projects || []) : (isDataPayload ? (parsed.projects || []) : (parsed.projects || []))).map((proj: any) => ({
             id: proj.id || `proj_${++idCounter.current}`,
             name: proj.name || proj.title || "",
-            description: proj.description || proj.summary || "",
+            description: proj.description || proj.summary || (Array.isArray(proj.highlights) ? proj.highlights.map((h: string) => String(h || '').replace(/^[-•*▸▹▪]\s*/, '').trim()).filter(Boolean).join('\n') : ""),
             highlights: Array.isArray(proj.highlights) ? proj.highlights : [],
             startDate: proj.startDate || proj.start_date || "",
             endDate: proj.endDate || proj.end_date || "",
@@ -732,11 +811,11 @@ export default function ATSResumeBuilder() {
           })),
         };
 
-        setResumeData(mappedData);
+        setResumeData(mergePendingAiBullets({ ...mappedData, education: normalizeEducation(mappedData.education) }));
 
         // Auto-save only if it's a freshly uploaded resume (no resumeId yet)
         if (!resumeId && !builderId) {
-          autoSaveResume(mappedData);
+          autoSaveResume({ ...mappedData, education: normalizeEducation(mappedData.education) });
         }
       } catch (e) {
         console.error("Failed to parse resume data", e);
@@ -789,7 +868,7 @@ export default function ATSResumeBuilder() {
               projects: (parsed.projects || []).map((proj: any) => ({
                 id: proj.id || `proj_${++idCounter.current}`,
                 name: proj.name || proj.title || "",
-                description: proj.description || proj.summary || "",
+                description: proj.description || proj.summary || (Array.isArray(proj.highlights) ? proj.highlights.map((h: string) => String(h || '').replace(/^[-•*▸▹▪]\s*/, '').trim()).filter(Boolean).join('\n') : ""),
                 highlights: Array.isArray(proj.highlights) ? proj.highlights : [],
                 startDate: proj.startDate || proj.start_date || "",
                 endDate: proj.endDate || proj.end_date || "",
@@ -797,7 +876,7 @@ export default function ATSResumeBuilder() {
                 url: proj.url || "",
               })),
             };
-            setResumeData(mappedData);
+            setResumeData(mergePendingAiBullets({ ...mappedData, education: normalizeEducation(mappedData.education) }));
           }
         } catch (e) {
           console.error("Failed to load resume from API", e);
@@ -930,13 +1009,19 @@ export default function ATSResumeBuilder() {
   const activeStep = templateId ? 3 : 2;
 
   const handleBackToResumes = () => {
-    const params = new URLSearchParams(searchParams?.toString() ?? '');
-    params.set('tab', 'resume');
-    params.set('resumeTab', 'versions');
-    params.delete('upload_id');
-    params.delete('resume_id');
-    params.delete('template_id');
-    router.push(`/profile/jobs?${params.toString()}`);
+    // Simple back: return to the page the user came from (browser history).
+    // Only fall back to the resume list when there's no history entry.
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      router.back();
+    } else {
+      const params = new URLSearchParams(searchParams?.toString() ?? '');
+      params.set('tab', 'resume');
+      params.set('resumeTab', 'versions');
+      params.delete('upload_id');
+      params.delete('resume_id');
+      params.delete('template_id');
+      router.push(`/profile/jobs?${params.toString()}`);
+    }
   };
 
   const StepBar = () => (
@@ -1168,7 +1253,13 @@ export default function ATSResumeBuilder() {
                         <button
                           onClick={() => {
                             const exp = resumeData.experience;
-                            if (exp.length === 0) { toast.error("Add an experience entry first (title & company) before adding AI bullets."); return; }
+                            if (!aiGeneratedText) { toast.error("Generate AI bullets first."); return; }
+                            if (exp.length === 0) {
+                              const newExp = { id: `exp_${Date.now()}`, title: "", company: "", location: "", startDate: "", endDate: "", current: false, description: aiGeneratedText };
+                              setResumeData(prev => ({ ...prev, experience: [newExp] }));
+                              toast.success("Experience entry created with AI bullets!");
+                              return;
+                            }
                             const newExp = { id: `exp_${Date.now()}`, title: "", company: "", location: "", startDate: "", endDate: "", current: false, description: aiGeneratedText };
                             if (exp.length > 0) {
                               const updated = [...exp];
@@ -1733,7 +1824,7 @@ export default function ATSResumeBuilder() {
                       <FiMaximize2 size={18} />
                     </button>
                     <button
-                      onClick={handleSave}
+                      onClick={() => handleSave()}
                       disabled={isSaving}
                       className="px-3 py-1.5 text-xs flex items-center gap-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors disabled:opacity-50"
                     >
@@ -1798,7 +1889,7 @@ export default function ATSResumeBuilder() {
           Live Preview
         </button>
         <button
-          onClick={handleSave}
+          onClick={() => handleSave()}
           disabled={isSaving}
           className="flex-1 flex items-center justify-center gap-2 bg-gray-100 text-gray-700 py-3 rounded-xl font-semibold text-sm hover:bg-gray-200 active:scale-[0.98] transition-all disabled:opacity-50"
         >
@@ -2556,7 +2647,7 @@ function ResumePreview({ data }: { data: ResumeData }) {
   const p = data.personalInfo;
   const hasAnyData = p.fullName || p.email || data.summary || data.experience.length > 0 || data.education.length > 0 || data.skills.length > 0 || data.projects.length > 0;
     const cleanText = (t: string) => (t || '').replace(/\/\/.*$/gm, '').replace(/\bundefined\b/gi, '').replace(/\s{2,}/g, ' ').trim();
-  const fmtLines = (t: string) => cleanText(t).split('\n').filter(Boolean);
+  const fmtLines = (t: string) => cleanText(t).split('\n').map((l: string) => l.replace(/^[-•*▸▹▪]\s*/, '').trim()).filter(Boolean);
 
   const sectionTitle = (title: string) => (
     <div className="mb-3">
@@ -2617,11 +2708,19 @@ function ResumePreview({ data }: { data: ResumeData }) {
               {sectionTitle('Experience')}
               {data.experience.map((exp) => (
                 <div key={exp.id} className="mb-2">
-                  <div className="flex justify-between items-baseline">
-                    <span className="text-[12px] font-bold text-gray-900">{exp.title}</span>
-                    <span className="text-[10px] text-gray-500 font-medium whitespace-nowrap ml-2">{exp.startDate} – {exp.current ? 'Present' : exp.endDate}</span>
-                  </div>
-                  <div className="text-[11px] text-gray-600 italic">{exp.company}{exp.location ? `, ${exp.location}` : ''}</div>
+                  {(exp.title || exp.company) && (
+                    <>
+                      <div className="flex justify-between items-baseline">
+                        <span className="text-[12px] font-bold text-gray-900 min-w-0 break-words">{exp.title}</span>
+                        {(exp.startDate || exp.endDate || exp.current) && (
+                          <span className="text-[10px] text-gray-500 font-medium whitespace-nowrap ml-2 flex-shrink-0">{exp.startDate || ''} – {exp.current ? 'Present' : (exp.endDate || '')}</span>
+                        )}
+                      </div>
+                      {(exp.company || exp.location) && (
+                        <div className="text-[11px] text-gray-600 italic">{exp.company}{exp.location ? `, ${exp.location}` : ''}</div>
+                      )}
+                    </>
+                  )}
                   {exp.description && fmtLines(exp.description).map((line, i) => (
                         <div key={i} className="text-gray-700 text-[11px] leading-relaxed flex gap-1">
                           <span className="text-gray-400 mt-px">•</span>
@@ -2640,15 +2739,15 @@ function ResumePreview({ data }: { data: ResumeData }) {
               {data.projects.map((proj) => (
                 <div key={proj.id} className="mb-2">
                   <div className="flex justify-between items-baseline">
-                    <span className="text-[12px] font-bold text-gray-900">{proj.name}</span>
-                    <span className="text-[10px] text-gray-500 font-medium whitespace-nowrap ml-2">
+                    <span className="text-[12px] font-bold text-gray-900 min-w-0 break-words">{proj.name}</span>
+                    <span className="text-[10px] text-gray-500 font-medium whitespace-nowrap ml-2 flex-shrink-0">
                       {proj.startDate && `${proj.startDate} – `}{proj.endDate || 'Present'}
                     </span>
                   </div>
                   {proj.technologies.length > 0 && (
                     <div className="flex flex-wrap gap-1 mt-0.5">
                       {proj.technologies.map((t, i) => (
-                        <span key={i} className="text-[9px] font-medium text-blue-700 bg-blue-50 px-1.5 py-px rounded">{t}</span>
+                        <span key={i} className="text-[9px] font-medium text-gray-900 bg-gray-100 px-1.5 py-px rounded">{t}</span>
                       ))}
                     </div>
                   )}
@@ -2658,7 +2757,7 @@ function ResumePreview({ data }: { data: ResumeData }) {
                       <span>{line.replace(/^[-•*]\s*/, '')}</span>
                     </div>
                   ))}
-                  {proj.highlights.length > 0 && (
+                  {!proj.description && proj.highlights.length > 0 && (
                     <div className="mt-0.5">
                       {proj.highlights.map((h, i) => (
                         <div key={i} className="text-gray-700 text-[11px] leading-relaxed flex gap-1">

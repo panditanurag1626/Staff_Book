@@ -84,7 +84,7 @@ export default function JobListings() {
   useEffect(() => {
     if (showApplied) {
       jobService.getAppliedJobPosts().then(res => {
-        const items = res?.data?.data?.items || [];
+        const items = res?.data?.items || [];
         setAppliedJobs(items.map(mapAPIToJobListing));
       }).catch(() => {});
     }
@@ -94,7 +94,7 @@ export default function JobListings() {
   useEffect(() => {
     if (!searchQuery || searchQuery.length < 3) { setLegacySearchedJobs([]); return; }
     const timer = setTimeout(async () => {
-      try { const res = await jobService.searchJobPosts(searchQuery); const items = res?.data?.data?.items || []; setLegacySearchedJobs(items.map(mapAPIToJobListing)); } catch { setLegacySearchedJobs([]); } }, 500);
+      try { const res = await jobService.searchJobPosts(searchQuery); const items = res?.data?.items || []; setLegacySearchedJobs(items.map(mapAPIToJobListing)); } catch { setLegacySearchedJobs([]); } }, 500);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 

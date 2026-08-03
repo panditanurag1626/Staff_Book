@@ -5,6 +5,8 @@ interface ResumeVersion {
   id: string;
   name: string;
   lastModified: string;
+  timeAgo?: string;
+  dateAdded?: string;
   views: number;
   downloads: number;
   isDefault: boolean;
@@ -40,7 +42,8 @@ const ResumeVersionCard: React.FC<ResumeVersionCardProps> = ({ resume, onEdit, o
 
         <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
           <FiCalendar size={11} />
-          {resume.lastModified}
+          {resume.dateAdded || resume.lastModified}
+          {resume.timeAgo && <span>• {resume.timeAgo}</span>}
           <span>•</span>
           {resume.size}
         </div>

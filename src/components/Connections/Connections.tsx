@@ -84,7 +84,7 @@ const Connections: React.FC = () => {
   const [allConnections, setAllConnections] = useState<any[]>([]);
   useEffect(() => {
     if (user) {
-      connectionService.getAllConnections().then(r => { const items = r?.data?.data?.items || r?.data?.connections || []; setAllConnections(items); }).catch(() => {});
+      connectionService.getAllConnections().then(r => { const items = (r as any)?.data?.data?.items || (r as any)?.data?.connections || r?.data?.items || []; setAllConnections(items); }).catch(() => {});
     }
   }, [user]);
 

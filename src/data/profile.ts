@@ -73,7 +73,7 @@ export const skillGroups = [
 
 export const experiences = [
   {
-    companyLogo: '/homePage/upwork.png',
+    companyLogo: '/homePage/microsoft.png',
     role: 'UI/UX Designer',
     company: 'Appsuccessor',
     location: 'Noida, UP',
@@ -84,7 +84,7 @@ export const experiences = [
     skills: ['User interface', 'Iconography'],
   },
   {
-    companyLogo: '/homePage/google.png',
+    companyLogo: '/homePage/google-logo.png',
     role: 'UI/UX Designer',
     company: 'Appsuccessor',
     location: 'Noida, UP',

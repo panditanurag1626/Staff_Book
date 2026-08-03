@@ -29,17 +29,12 @@ const nextConfig: NextConfig = {
   },
 
   async rewrites() {
-    const rules = [
+    return [
       {
         source: '/api/proxy/:path*',
         destination: 'https://admin.staffbook.in/api/web/v1/:path*',
       },
-      {
-        source: '/resume-api/:path*',
-        destination: 'https://resume-pro-vqfs.vercel.app/:path*',
-      },
     ];
-    return rules;
   },
 };
 

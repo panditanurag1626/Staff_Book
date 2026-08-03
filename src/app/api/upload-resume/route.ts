@@ -663,6 +663,14 @@ function sanitizeExtractedText(text: string): string {
   // Remove "undefined" words that leak from broken template rendering (e.g. "College undefined")
   result = result.replace(/\bundefined\b/gi, "").replace(/\s{2,}/g, " ").trim();
 
+  // Fix PDF text-run artifacts that split words into fragments when the
+  // generator emits a word across multiple text-show operators:
+  // "Scrip t" → "Script", "Reac t" → "React", "bac k" → "back".
+  // The single-letter words "a" and "i" are left untouched.
+  result = result.replace(/\b([A-Za-z]{2,}) ([a-z])\b/g, (m, word, letter) =>
+    /^(a|i)$/.test(letter) ? m : `${word}${letter}`
+  );
+
   return result;
 }
 
@@ -710,7 +718,7 @@ async function parseZipEntries(buffer: Buffer): Promise<Map<string, string>> {
       } else if (compressionMethod === 8) {
         try {
           const decompressed = await inflateRaw(compressedData);
-          content = decomcompressed.toString("utf-8");
+          content = decompressed.toString("utf-8");
         } catch {
           content = "";
         }
@@ -845,19 +853,33 @@ function extractName(lines: string[], email: string): string {
 }
 
 function extractLocation(lines: string[], name: string, email: string): string {
+  const locTech = /(HTML|CSS|Bootstrap|JavaScript|React|Django|Python|Node|Angular|Vue|Java|SQL|MongoDB|Firebase|Git|TypeScript|Tailwind|MySQL|PostgreSQL|Express|Redux|jQuery|Sass|GraphQL|AWS|Azure|Docker|Kubernetes|Flask|FastAPI|Spring)/i;
+  const locRole = /\b(Developer|Engineer|Student|Designer|Analyst|Intern|Fresher|Graduate|Trainee|Consultant|Architect|Scientist|Manager|B\.?Tech|M\.?Tech|B\.?Sc|M\.?Sc|B\.?E|M\.?E|MCA|MBA|BBA|B\.?A|M\.?A|PhD|Ph\.?D)\b/i;
+  const looksLikePlace = (s: string) =>
+    /^[A-Za-z][A-Za-z\s.'’-]{1,}$/.test(s) &&
+    s.split(/\s+/).length <= 5 &&
+    !locTech.test(s) &&
+    !locRole.test(s);
+
   for (const line of lines.slice(0, 15)) {
     if (line === name || line.includes(email)) continue;
     if (/^\+?\d/.test(line)) continue;
-    if (/https?:\/\//.test(line)) continue;
-    if (/linkedin|github|http|www/i.test(line)) continue;
-    if (line.length > 80) continue;
-    // Match "City, State" or "City, Country" patterns
-    const cityState = line.match(/^([A-Za-z\s]+),\s*([A-Za-z\s]+)$/);
-    if (cityState) return line;
-    // Match "City, State, Country"
-    if (line.split(",").length >= 2 && line.split(",").length <= 3 && line.length < 60) {
-      const isLocation = line.split(",").every((p) => /^[A-Za-z\s]+$/.test(p.trim()));
-      if (isLocation) return line;
+    if (line.length > 120) continue;
+
+    // Location may sit on its own line or share a contact line
+    // ("... | Kanpur, Uttar Pradesh", "email • Kanpur, India")
+    const parts = line.split(/[|•·;]\s*/).map((s) => s.trim()).filter(Boolean);
+    for (const part of parts) {
+      if (part.length > 60) continue;
+      if (/^\+?\d/.test(part)) continue;
+      if (/linkedin|github|http|www|\.com|\.in|@/i.test(part)) continue;
+      // Drop trailing PIN codes: "Kanpur, India 208001" / "Kanpur, India - 208001"
+      const stripped = part.replace(/\s*[-–—]?\s*\d{5,6}$/, "").trim();
+      const segments = stripped.split(",").map((s) => s.trim()).filter(Boolean);
+      if (segments.length >= 2 && segments.length <= 3) {
+        const isLocation = segments.every(looksLikePlace);
+        if (isLocation) return segments.join(", ");
+      }
     }
   }
   return "";
@@ -1350,20 +1372,39 @@ function extractProjects(sections: Map<string, string[]>): Array<Record<string, 
 
   for (const line of projLines) {
     const isBullet = bulletLine.test(line);
-    const dateMatch = line.match(dateRegex);
-    const hasTech = techKeywords.test(line);
     const isTechLine = /^technologies?\s*[:;]\s*/i.test(line) || /^tech\s*stack\s*[:;]\s*/i.test(line);
     const isUrl = /^https?:\/\//.test(line);
 
-    if (!isBullet && !isTechLine && !isUrl && line.length < 120) {
+    const techs = line.match(techKeywords) || [];
+    const hasTech = techs.length > 0;
+    const dateMatch = line.match(dateRegex);
+    const date = dateMatch ? dateMatch[dateMatch.length - 1] : "";
+    const cleaned = line.replace(dateRegex, "").replace(techKeywords, "").replace(/[,|]/g, " ").replace(/\s+/g, " ").trim();
+
+    if (isBullet) {
+      if (current) {
+        const bullet = line.replace(bulletLine, "").trim();
+        if (bullet.length > 5) highlights.push(bullet);
+      }
+    } else if (isTechLine) {
+      if (current) {
+        const rest = line.replace(/^technologies?\s*[:;]\s*/i, "").replace(/^tech\s*stack\s*[:;]\s*/i, "").trim();
+        const parts = rest.split(/[,;|•·]/).map((s) => s.trim()).filter(Boolean);
+        for (const p of parts) {
+          if (p.length <= 50) {
+            (current.technologies as string[]).push(p);
+          }
+        }
+      }
+    } else if (isUrl) {
+      if (current) current.url = line.trim();
+    } else if (cleaned.length > 0 && line.length < 120 && !/[:;]$/.test(line)) {
+      // New project title line (may also carry date/tech). Sub-headers ending in
+      // ":" (e.g. "Key Features:") are not project titles.
       if (current && highlights.length > 0) {
         current.highlights = highlights;
       }
       if (current) projects.push(current);
-
-      const techs = line.match(techKeywords) || [];
-      const date = dateMatch ? dateMatch[dateMatch.length - 1] : "";
-      const cleaned = line.replace(dateRegex, "").replace(techKeywords, "").replace(/[,|]/g, " ").replace(/\s+/g, " ").trim();
 
       current = {
         name: cleaned,
@@ -1375,19 +1416,19 @@ function extractProjects(sections: Map<string, string[]>): Array<Record<string, 
         url: "",
       };
       highlights = [];
-    } else if (current && isBullet) {
-      const bullet = line.replace(bulletLine, "").trim();
-      if (bullet.length > 5) highlights.push(bullet);
-    } else if (current && isTechLine) {
-      const rest = line.replace(/^technologies?\s*[:;]\s*/i, "").replace(/^tech\s*stack\s*[:;]\s*/i, "").trim();
-      const parts = rest.split(/[,;|•·]/).map((s) => s.trim()).filter(Boolean);
-      for (const p of parts) {
-        if (p.length <= 50) {
-          (current.technologies as string[]).push(p);
-        }
+    } else if (current && cleaned.length === 0) {
+      // Pure date / pure tech / separator line (e.g. "Nov 2025", "HTML") →
+      // attach it to the current project instead of creating an empty one.
+      if (hasTech) {
+        (current.technologies as string[]) = [...new Set([...(current.technologies as string[]), ...techs.map((t) => t.trim())])];
       }
-    } else if (current && isUrl) {
-      current.url = line.trim();
+      if (date) {
+        if (!current.startDate) current.startDate = date;
+        else current.endDate = date;
+      }
+    } else if (current && cleaned.length > 0) {
+      // Long non-bullet description paragraph → keep it with the current project.
+      if (cleaned.length > 5) highlights.push(cleaned);
     } else if (!current && !isBullet && !isTechLine && line.length > 5) {
       current = { name: line, summary: "", highlights: [], startDate: "", endDate: "", technologies: [], url: "" };
       highlights = [];

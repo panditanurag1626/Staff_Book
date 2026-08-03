@@ -25,13 +25,13 @@ const SavedJobCard: React.FC<SavedJobCardProps> = ({ job }) => {
   const getCompanyLogo = (company: string) => {
     const logos: { [key: string]: { bg: string; logo: string } } = {
       'Google': { bg: 'bg-white', logo: '/homePage/google-logo.png' },
-      'Notion': { bg: 'bg-gray-100', logo: '/homePage/notion-logo.png' },
-      'Upwork': { bg: 'bg-green-50', logo: '/homePage/upwork-logo.png' },
-      'Webflow': { bg: 'bg-blue-50', logo: '/homePage/webflow-logo.png' },
-      'Accenture': { bg: 'bg-purple-50', logo: '/homePage/accenture.png' },
+      'Notion': { bg: 'bg-gray-100', logo: '/homePage/myntra.png' },
+      'Upwork': { bg: 'bg-green-50', logo: '/homePage/microsoft.png' },
+      'Webflow': { bg: 'bg-blue-50', logo: '/homePage/webflow.png' },
+      'Accenture': { bg: 'bg-purple-50', logo: '/homePage/logo1.png' },
     };
     
-    return logos[company] || { bg: 'bg-gray-100', logo: '/homePage/accenture.png' };
+    return logos[company] || { bg: 'bg-gray-100', logo: '/homePage/logo1.png' };
   };
 
   const { bg, logo } = getCompanyLogo(job.company);

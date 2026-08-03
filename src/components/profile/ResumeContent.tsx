@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import ATSResumeBuilder from '@/components/resume/ATSResumeBuilder';
+import ATSResumeAnalysis from '@/components/resume/ATSResumeAnalysis';
 import ResumeVersionCard from '@/components/resume/ResumeVersionCard';
 import CreateResumeCard from '@/components/resume/CreateResumeCard';
 import UploadResumeCard from '@/components/resume/UploadResumeCard';
@@ -21,6 +22,8 @@ interface ResumeVersion {
   id: string;
   name: string;
   lastModified: string;
+  timeAgo?: string;
+  dateAdded?: string;
   views: number;
   downloads: number;
   isDefault: boolean;
@@ -98,7 +101,7 @@ export default function ResumeContent({ queryParam = 'tab' }: ResumeContentProps
   // Start with "versions" during SSR/initial render so server and client HTML
   // match.  The URL-sync effect below corrects the tab after hydration.
   const [activeTab, setActiveTab] = useState<
-    "versions" | "builder" | "analytics" | "templates" | "share" | "uploadBuilder"
+    "versions" | "builder" | "analytics" | "templates" | "share" | "uploadBuilder" | "ats"
   >("versions");
   const [resumeRefreshKey, setResumeRefreshKey] = useState(0);
 
@@ -142,6 +145,25 @@ export default function ResumeContent({ queryParam = 'tab' }: ResumeContentProps
   const [isLoading, setIsLoading] = useState(true);
   const { user } = useAuth();
 
+  const formatTimeAgo = (dateStr: string): string => {
+    if (!dateStr) return "";
+    const diffMs = Date.now() - new Date(dateStr).getTime();
+    if (diffMs < 0) return "just now";
+    const minutes = Math.floor(diffMs / 60000);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes} minute${minutes !== 1 ? 's' : ''} ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} hour${hours !== 1 ? 's' : ''} ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days} day${days !== 1 ? 's' : ''} ago`;
+    const weeks = Math.floor(days / 7);
+    if (weeks < 5) return `${weeks} week${weeks !== 1 ? 's' : ''} ago`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months} month${months !== 1 ? 's' : ''} ago`;
+    const years = Math.floor(days / 365);
+    return `${years} year${years !== 1 ? 's' : ''} ago`;
+  };
+
   React.useEffect(() => {
     const fetchResumes = async () => {
       try {
@@ -153,7 +175,9 @@ export default function ResumeContent({ queryParam = 'tab' }: ResumeContentProps
             return {
               id: item.id.toString(),
               name: item.title || "My Resume",
-              lastModified: new Date(item.updated_at).toLocaleDateString(),
+              lastModified: formatTimeAgo(item.updated_at),
+              timeAgo: formatTimeAgo(item.updated_at),
+              dateAdded: new Date(item.updated_at).toLocaleDateString(),
               views: 0,
               downloads: 0,
               isDefault: false,
@@ -213,6 +237,15 @@ export default function ResumeContent({ queryParam = 'tab' }: ResumeContentProps
         name: cert.name || "",
         issuer: cert.issuing_organization || "",
         date: cert.date_obtained || ""
+      })) : [],
+      projects: parsedData.projects ? parsedData.projects.map((proj: any) => ({
+        name: proj.name || proj.title || "",
+        description: proj.description || proj.summary || (Array.isArray(proj.highlights) ? proj.highlights.map((h: string) => String(h || '').replace(/^[-•*▸▹▪]\s*/, '').trim()).filter(Boolean).join('\n') : ""),
+        highlights: Array.isArray(proj.highlights) ? proj.highlights : [],
+        startDate: proj.startDate || proj.start_date || "",
+        endDate: proj.endDate || proj.end_date || "",
+        technologies: Array.isArray(proj.technologies) ? proj.technologies : [],
+        url: proj.url || ""
       })) : []
     };
 
@@ -266,7 +299,7 @@ export default function ResumeContent({ queryParam = 'tab' }: ResumeContentProps
     const expHtml = (experience || []).map((e: any) => e?.title || e?.company ? `<div style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(e.title || '')}</div><div style="color:#6b7280;font-size:12px">${[e.company, e.startDate ? `${e.startDate} – ${e.endDate || 'Present'}` : ''].filter(Boolean).join(' · ')}</div>${e.description ? `<div style="font-size:12px;color:#4b5563;margin-top:2px;line-height:1.5">${escHtml(e.description)}</div>` : ''}</div>` : '').filter(Boolean).join('');
     const eduHtml = (education || []).map((e: any) => e?.degree || e?.institution ? `<div style="margin-bottom:4px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(e.degree || '')}</div><div style="color:#6b7280;font-size:12px">${[e.institution, e.graduationDate].filter(Boolean).join(' · ')}${e.gpa ? ` · <span style="font-weight:500">GPA: ${escHtml(e.gpa)}</span>` : ''}</div></div>` : '').filter(Boolean).join('');
     const skillsHtml = (skills || []).length ? skills.map((s: any) => escHtml(s)).join(' &middot; ') : '';
-    const projHtml = projects.map((pr: any) => pr.name || pr.title ? `<div style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(pr.name || pr.title)}</div><div style="color:#6b7280;font-size:12px">${[pr.start_date, pr.end_date || 'Present'].filter(Boolean).join(' – ')}</div>${pr.description ? `<div style="font-size:12px;color:#4b5563;margin-top:2px;line-height:1.5">${escHtml(pr.description)}</div>` : ''}${(pr.highlights||[]).length ? pr.highlights.map((h: string) => `<div style="font-size:11px;color:#555;margin:1px 0 1px 16px">– ${escHtml(h)}</div>`).join('') : ''}</div>` : '').filter(Boolean).join('');
+    const projHtml = projects.map((pr: any) => pr.name || pr.title ? `<div style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(pr.name || pr.title)}</div><div style="color:#6b7280;font-size:12px">${[pr.start_date, pr.end_date || 'Present'].filter(Boolean).join(' – ')}</div>${pr.description ? `<div style="font-size:12px;color:#4b5563;margin-top:2px;line-height:1.5">${escHtml(pr.description)}</div>` : ''}${(!pr.description && (pr.highlights||[]).length) ? pr.highlights.map((h: string) => `<div style="font-size:11px;color:#555;margin:1px 0 1px 16px">– ${escHtml(h)}</div>`).join('') : ''}</div>` : '').filter(Boolean).join('');
     const certHtml = certifications.map((c: any) => c.name ? `<div style="margin-bottom:4px;font-size:12px"><strong>${escHtml(c.name)}</strong>${c.issuer || c.issuing_organization ? ' — '+escHtml(c.issuer||c.issuing_organization) : ''}${c.date || c.date_obtained ? ' · '+(c.date||c.date_obtained) : ''}</div>` : '').filter(Boolean).join('');
     const volHtml = volunteer.map((v: any) => v.position ? `<div style="margin-bottom:8px"><div style="font-weight:600;font-size:13px;color:#111827">${escHtml(v.position)}${v.organization ? ' — '+escHtml(v.organization) : ''}</div><div style="color:#6b7280;font-size:12px">${[v.start_date, v.end_date || 'Present'].filter(Boolean).join(' – ')}</div>${v.summary || v.description ? `<div style="font-size:12px;color:#4b5563;margin-top:2px;line-height:1.5">${escHtml(v.summary||v.description)}</div>` : ''}</div>` : '').filter(Boolean).join('');
     const langHtml = languages.length ? languages.map((l: any) => (l.language || l)+(l.fluency ? ' — '+l.fluency : '')).join(' &middot; ') : '';
@@ -308,6 +341,78 @@ export default function ResumeContent({ queryParam = 'tab' }: ResumeContentProps
     </button>
   );
 
+  function AtsAnalysisView({ uploadId }: { uploadId: string }) {
+    const [resumeData, setResumeData] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
+
+    React.useEffect(() => {
+      let cancelled = false;
+      if (!uploadId) { setLoading(false); return; }
+      try {
+        const stored = localStorage.getItem(`parsedResumeData_${uploadId}`);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (!cancelled) { setResumeData(parsed); setLoading(false); return; }
+        }
+      } catch {}
+      if (!cancelled) setLoading(false);
+    }, [uploadId]);
+
+    // Persist AI-applied changes so the builder loads exactly what the
+    // analysis page shows (and the ATS score recomputes in real time).
+    const persistResumeData = React.useCallback((next: any) => {
+      setResumeData(next);
+      if (uploadId) {
+        try {
+          localStorage.setItem(`parsedResumeData_${uploadId}`, JSON.stringify(next));
+        } catch {}
+      }
+    }, [uploadId]);
+
+    const goToVersions = () => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set(queryParam, "versions");
+      params.delete("upload_id");
+      params.delete("resume_id");
+      router.push(`${pathname}?${params.toString()}`);
+    };
+
+    const handleBack = () => {
+      if (typeof window !== 'undefined' && window.history.length > 1) router.back();
+      else goToVersions();
+    };
+
+    if (loading) {
+      return (
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <FiLoader className="animate-spin text-purple-600 w-6 h-6" />
+        </div>
+      );
+    }
+
+    if (!resumeData) {
+      return (
+        <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
+          <FiFileText className="w-10 h-10 text-gray-300 mb-3" />
+          <p className="text-sm text-gray-500">Uploaded resume data not found. Please upload your resume again.</p>
+          <button onClick={goToVersions} className="mt-4 px-4 py-2 bg-purple-600 text-white text-xs font-semibold rounded-lg hover:bg-purple-700 transition-colors">
+            Back to My Resumes
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <ATSResumeAnalysis
+        isOpen
+        onClose={handleBack}
+        resumeData={resumeData}
+        uploadId={uploadId}
+        setResumeData={persistResumeData}
+      />
+    );
+  }
+
   const usedTemplateIds = resumeVersions
     .map(r => {
       const td = r.template_data;
@@ -330,6 +435,10 @@ export default function ResumeContent({ queryParam = 'tab' }: ResumeContentProps
         <div className="px-4 md:px-6 pb-28 lg:pb-6">
           <ATSResumeBuilder />
         </div>
+      )}
+
+      {activeTab === "ats" && (
+        <AtsAnalysisView uploadId={searchParams.get("upload_id") || ""} />
       )}
 
       {activeTab === "analytics" && (

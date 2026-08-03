@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { FiX, FiCheck, FiChevronDown, FiChevronUp, FiAlertCircle, FiBriefcase, FiCpu, FiArrowRight, FiPlus, FiZap, FiLoader, FiFile } from 'react-icons/fi';
+import { FiCheck, FiChevronDown, FiChevronUp, FiAlertCircle, FiBriefcase, FiCpu, FiArrowRight, FiArrowLeft, FiPlus, FiZap, FiLoader, FiFile, FiStar, FiCheckCircle, FiTarget, FiFileText } from 'react-icons/fi';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { toJsonResumeFormat, aiApplyVerbs, analyzeAts, fetchAtsScore, getResume, getJsonResume } from '@/services/resumeApi';
+import { toJsonResumeFormat, aiApplyVerbs, aiGenerateText, matchJobDescription, analyzeAts, fetchAtsScore, getResume, getJsonResume } from '@/services/resumeApi';
 import toast from 'react-hot-toast';
+import Navbar from '@/components/Navbar';
 
 interface ResumeAnalysisData {
   personalInfo: {
@@ -35,9 +36,10 @@ interface ATSResumeAnalysisProps {
   onClose: () => void;
   resumeData: ResumeAnalysisData;
   uploadId: string;
+  setResumeData?: (next: ResumeAnalysisData) => void;
 }
 
-const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, resumeData, uploadId }) => {
+const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, resumeData, uploadId, setResumeData }) => {
   const router = useRouter();
   const { apiClient } = useAuth();
   const [verbUpgrades, setVerbUpgrades] = useState<Array<{ from: string; to: string }>>([
@@ -51,6 +53,26 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
   const [expandedWeak, setExpandedWeak] = useState<Set<string>>(new Set());
   const [implementingAll, setImplementingAll] = useState(false);
   const [applyingAll, setApplyingAll] = useState(false);
+  const [jdText, setJdText] = useState("");
+  const [jdBullet, setJdBullet] = useState("");
+  const [jdOptions, setJdOptions] = useState<string[]>([]);
+  const [jdGenerating, setJdGenerating] = useState(false);
+  const [jdResult, setJdResult] = useState<Record<string, any> | null>(null);
+  const [jdLoading, setJdLoading] = useState(false);
+
+  // Applies changes to the resume data live so the score + builder reflect them
+  const updateResume = useCallback((updater: (data: ResumeAnalysisData) => ResumeAnalysisData) => {
+    if (setResumeData) setResumeData(updater(resumeData));
+  }, [setResumeData, resumeData]);
+
+  const addGeneratedBullet = useCallback((text: string) => {
+    updateResume(data => {
+      const existing = data.summary?.trim() ?? "";
+      const summary = existing ? existing + "\n" + text : text;
+      return { ...data, summary };
+    });
+    toast.success("Added to Profile — it will appear in the builder.");
+  }, [updateResume]);
 
   // Build grouped data format (personal_information, work_experience, etc.)
   const buildGroupedData = useCallback(() => {
@@ -70,7 +92,7 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
       work_experience: safeArray(resumeData.experience).map((exp: any) => ({
         job_title: exp.title ?? '',
         company: exp.company ?? '',
-        location: exp.location || 'Remote',
+        location: exp.location || '',
         duration: `${exp.startDate ?? ''} - ${exp.current ? 'Present' : (exp.endDate ?? '')}`,
         start_date: exp.startDate ?? '',
         end_date: exp.current ? 'Present' : (exp.endDate ?? ''),
@@ -88,7 +110,7 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
       projects: safeArray(resumeData.projects).map((proj: any) => ({
         name: proj.name ?? '',
         title: proj.name ?? '',
-        description: cleanText(proj.description ?? ''),
+        description: cleanText(proj.description ?? (proj.summary ?? '')) || (Array.isArray(proj.highlights) ? cleanText(proj.highlights.join('\n')) : ''),
         highlights: safeArray(proj.highlights),
         start_date: proj.startDate ?? '',
         end_date: proj.endDate ?? '',
@@ -112,6 +134,74 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
   }, [resumeData]);
 
   const jsonResume = useMemo(() => toJsonResumeFormat(buildGroupedData()), [buildGroupedData]);
+
+  // === Job Description Match (local fallback) ===
+  const runLocalJdMatch = useCallback((jd: string) => {
+    const resumeText = [
+      resumeData.personalInfo?.fullName,
+      resumeData.summary,
+      ...(resumeData.experience ?? []).map((e: any) => `${e.role} ${e.company} ${e.description}`),
+      ...(resumeData.projects ?? []).map((p: any) => `${p.name} ${p.description}`),
+      ...(resumeData.skills ?? []),
+    ].join(" ").toLowerCase();
+
+    const stop = new Set(["the","and","for","with","you","will","your","that","this","have","our","are","who","has","not","but","from","they","them","their","should","would","could","about","into","over","than","then","been","being","were","can","all","also","more","most","which","what","when","where","out","one","work","team","role","job","position","company","candidate","responsibilities","requirement","requirements","experience","skills","skill","ability","able","including","etc","etc","using","use","used","get","per"]);
+
+    const freq: Record<string, number> = {};
+    jd
+      .replace(/[.,;:()\[\]{}/\\|'"`~!@#$%^&*+=<>?-]/g, " ")
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w: string) => w.length > 2 && !stop.has(w))
+      .forEach((w: string) => { freq[w] = (freq[w] || 0) + 1; });
+
+    const keywords = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 8);
+    const matched = keywords.filter(k => resumeText.includes(k));
+    const missing = keywords.filter(k => !resumeText.includes(k));
+    const score = keywords.length ? Math.round((matched.length / keywords.length) * 100) : 0;
+    const suggestions = [
+      missing.length ? `Missing keywords: ${missing.join(", ")}. Add these to your summary, skills, and experience.` : "Your resume already covers the key job description keywords.",
+      "Mirror the job description's phrasing in your bullet points for better ATS ranking.",
+    ].filter(Boolean);
+    return { match_score: score, matched_keywords: matched, missing_keywords: missing, suggestions };
+  }, [resumeData]);
+
+  const handleAnalyzeJd = useCallback(async () => {
+    if (!jdText.trim()) { toast.error("Paste a job description first."); return; }
+    setJdLoading(true);
+    setJdResult(null);
+    try {
+      const res = await matchJobDescription({ resume: jsonResume as any, job_description: jdText });
+      const data = res?.data ?? res;
+      if (data && data.match_score !== undefined) setJdResult(data);
+      else setJdResult(runLocalJdMatch(jdText));
+    } catch {
+      setJdResult(runLocalJdMatch(jdText));
+    }
+    setJdLoading(false);
+  }, [jdText, jsonResume, runLocalJdMatch]);
+
+  const handleGenerateJd = useCallback(async () => {
+    if (jdOptions.length >= 3) { toast.info("You've used all 3 generations."); return; }
+    setJdGenerating(true);
+    try {
+      const body: Record<string, unknown> = { resume: jsonResume as any, attempt_number: jdOptions.length + 1 };
+      if (jdText.trim()) body.job_description = jdText;
+      if (jdBullet.trim()) body.bullet = jdBullet;
+      const res = await aiGenerateText(body);
+      const text = (res?.generated_text || res?.text || "") as string;
+      if (text) {
+        setJdOptions(prev => [...prev, text]);
+        toast.success(`Generated option ${jdOptions.length + 1}/3!`);
+      } else {
+        toast.error("No text generated");
+      }
+    } catch (e: any) {
+      const msg = e?.response?.data?.message || e?.response?.data?.error || e?.message || "AI generation failed";
+      toast.error(msg);
+    }
+    setJdGenerating(false);
+  }, [jdText, jdBullet, jsonResume, jdOptions]);
 
   // === ATS Score Calculation ===
   const atsResult = useMemo(() => {
@@ -163,32 +253,10 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
     if (cr >= 2) { score += 5; breakdown.certifications = 5; }
     else if (cr === 1) { score += 3; breakdown.certifications = 3; }
 
-    // Try to load ATS scores from localStorage
-    try {
-      const stored = localStorage.getItem(`atsScores_${uploadId}`);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.overall_score) {
-          return {
-            overall_score: parsed.overall_score,
-            breakdown: {
-              contact_info: parsed.breakdown?.contact_info ?? breakdown.contact_info,
-              summary: parsed.breakdown?.summary ?? breakdown.summary,
-              work_experience: parsed.breakdown?.work_experience ?? breakdown.work_experience,
-              quantification: parsed.breakdown?.quantification ?? breakdown.quantification,
-              skills: parsed.breakdown?.skills ?? breakdown.skills,
-              education: parsed.breakdown?.education ?? breakdown.education,
-              projects: parsed.breakdown?.projects ?? breakdown.projects,
-              certifications: parsed.breakdown?.certifications ?? breakdown.certifications,
-            },
-            feedback: parsed.feedback ?? feedback,
-          };
-        }
-      }
-    } catch {}
-
+    // Score is computed live from the current resume data so applying AI
+    // suggestions (keywords, verbs, bullets) updates it in real time.
     return { overall_score: Math.min(score, 100), breakdown, feedback };
-  }, [resumeData, uploadId]);
+  }, [resumeData]);
 
   // === Extract Keywords ===
   useEffect(() => {
@@ -332,37 +400,74 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
 
   // === Navigate to Builder ===
   const navigateToBuilder = useCallback(() => {
+    // Carry the current (AI-updated) resume data forward so the builder
+    // shows exactly what the analysis page shows.
+    try {
+      localStorage.setItem(`resume_builder_data_${uploadId}`, JSON.stringify(resumeData));
+    } catch {}
     const params = new URLSearchParams(window.location.search);
     params.set('resumeTab', 'builder');
     params.set('upload_id', uploadId);
     router.push(`${window.location.pathname}?${params.toString()}`);
-  }, [router, uploadId]);
+  }, [router, uploadId, resumeData]);
 
-  // === Implement All Verb Upgrades (REAL API CALL) ===
+  // === Implement All Verb Upgrades ===
   const handleImplementAll = useCallback(async () => {
     setImplementingAll(true);
     try {
-      const res = await aiApplyVerbs({
-        resume: jsonResume as any,
-        action_verb_upgrades: verbUpgrades.map(v => ({ from: v.from, to: v.to })),
+      // Apply the verb upgrades to the resume data immediately (real-time).
+      let updated = resumeData;
+      verbUpgrades.forEach(v => {
+        updated = {
+          ...updated,
+          experience: updated.experience.map(e => ({
+            ...e,
+            description: (e.description || '').split(v.from).join(v.to),
+          })),
+        };
       });
-      if (res?.resume) {
-        sessionStorage.setItem('ai_verb_upgrades_result', JSON.stringify(res.resume));
-        toast.success('Verb upgrades applied! Open builder to save.');
-      }
+      updateResume(() => updated);
+      setAppliedUpgrades(new Set(verbUpgrades.map(v => v.from)));
+      // Also ask the AI service for a fuller rewrite (applied locally anyway).
+      try {
+        const res = await aiApplyVerbs({
+          resume: jsonResume as any,
+          action_verb_upgrades: verbUpgrades.map(v => ({ from: v.from, to: v.to })),
+        });
+        if (res?.resume) {
+          sessionStorage.setItem('ai_verb_upgrades_result', JSON.stringify(res.resume));
+          toast.success('Verb upgrades applied!');
+        }
+      } catch { toast.success('Verb upgrades applied locally!'); }
     } catch { toast.error('Failed to implement verb upgrades'); }
     finally { setImplementingAll(false); }
-  }, [jsonResume, verbUpgrades]);
+  }, [jsonResume, verbUpgrades, resumeData, updateResume]);
 
   // === Apply All AI Suggestions ===
   const handleApplyAll = useCallback(async () => {
     setApplyingAll(true);
+    // Apply keyword suggestions + verb upgrades to the resume data so they
+    // are carried forward to the builder and the score updates live.
+    let updated = {
+      ...resumeData,
+      skills: Array.from(new Set([...resumeData.skills, ...keywords])),
+    };
+    verbUpgrades.forEach(v => {
+      updated = {
+        ...updated,
+        experience: updated.experience.map(e => ({
+          ...e,
+          description: (e.description || '').split(v.from).join(v.to),
+        })),
+      };
+    });
+    updateResume(() => updated);
     setAppliedKeywords(new Set(keywords));
     verbUpgrades.forEach(v => setAppliedUpgrades(prev => new Set(prev).add(v.from)));
     await new Promise(r => setTimeout(r, 600));
     setApplyingAll(false);
     navigateToBuilder();
-  }, [keywords, verbUpgrades, navigateToBuilder]);
+  }, [keywords, verbUpgrades, resumeData, updateResume, navigateToBuilder]);
 
   // === Stats ===
   const statCards = useMemo(() => {
@@ -478,12 +583,22 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
     >
-      {/* Header */}
-      <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+      {/* Site navbar (same as other pages) */}
+      <Navbar />
+
+      {/* Sub-header: back + title + actions */}
+      <div className="sticky top-[70px] z-20 bg-white/95 backdrop-blur-sm border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
+            <button
+              onClick={onClose}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-600 text-xs font-semibold hover:bg-gray-50 hover:text-gray-900 transition-colors"
+            >
+              <FiArrowLeft size={14} />
+              Back
+            </button>
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-blue-600 flex items-center justify-center">
-              <FiCpu className="text-white" size={16} />
+              <FiFileText className="text-white" size={16} />
             </div>
             <div>
               <h1 className="text-gray-900 font-bold text-sm">AI Resume Analysis</h1>
@@ -506,14 +621,11 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
               <FiZap size={14} />
               Move to Builder
             </button>
-            <button onClick={onClose} className="w-8 h-8 rounded-lg bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-700 transition-colors">
-              <FiX size={16} />
-            </button>
           </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-20 pb-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
           {/* === LEFT COLUMN (7/12) === */}
@@ -590,6 +702,157 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
             </div>
 
 
+
+            {/* 8. Job Description Match */}
+            <div className="bg-gradient-to-br from-emerald-50 via-white to-teal-50 rounded-2xl border border-emerald-200/60 p-4 sm:p-5 shadow-sm">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-md shadow-emerald-500/20">
+                  <FiTarget className="text-white" size={15} />
+                </div>
+                <div>
+                  <h3 className="text-gray-900 font-semibold text-sm">Job Description Match</h3>
+                  <p className="text-[10px] text-gray-400">
+                    Paste a job description to see how well your resume matches it
+                  </p>
+                </div>
+              </div>
+
+              <textarea
+                className="w-full border border-emerald-200 rounded-xl p-3 text-xs text-gray-800 bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                rows={5}
+                placeholder="Paste the job description here..."
+                value={jdText}
+                onChange={(e) => setJdText(e.target.value)}
+              />
+
+              <details className="mt-2">
+                <summary className="text-[10px] font-semibold text-emerald-700 cursor-pointer hover:underline">
+                  Optional: paste your own resume bullet to rewrite
+                </summary>
+                <textarea
+                  className="mt-2 w-full border border-indigo-200 rounded-xl p-3 text-xs text-gray-800 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                  rows={3}
+                  placeholder="Paste a resume bullet here... (leave empty to auto-use the best bullet from your resume)"
+                  value={jdBullet}
+                  onChange={(e) => setJdBullet(e.target.value)}
+                />
+              </details>
+
+              <div className="flex flex-wrap gap-2 mt-3">
+                <button
+                  onClick={handleAnalyzeJd}
+                  disabled={jdLoading}
+                  className="px-4 py-2.5 bg-gradient-to-r from-purple-50 to-purple-50 text-purple-700 rounded-xl text-xs font-bold border border-purple-200 hover:from-purple-100 hover:to-purple-100 disabled:opacity-50 flex items-center gap-2 shadow-md shadow-purple-100 transition-all hover:shadow-lg active:scale-[0.98]"
+                >
+                  {jdLoading ? (
+                    <><FiLoader className="animate-spin" size={14} /> Analyzing...</>
+                  ) : (
+                    <><FiTarget size={14} /> Analyze Match</>
+                  )}
+                </button>
+                <button
+                  onClick={handleGenerateJd}
+                  disabled={jdGenerating || jdOptions.length >= 3}
+                  className="px-4 py-2.5 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-xl text-xs font-bold hover:from-purple-500 hover:to-blue-500 disabled:opacity-50 flex items-center gap-2 shadow-lg shadow-purple-600/20 transition-all active:scale-[0.98]"
+                >
+                  {jdGenerating ? (
+                    <><FiLoader className="animate-spin" size={14} /> Generating...</>
+                  ) : (
+                    <><FiStar size={14} /> Generate Text</>
+                  )}
+                </button>
+              </div>
+
+              {jdResult && (
+                <div className="mt-4 space-y-3">
+                  <div className="flex items-center justify-between bg-white/80 border border-emerald-100 rounded-xl p-3">
+                    <span className="text-[11px] font-bold text-gray-700">Match Score</span>
+                    <span className={`text-sm font-bold px-3 py-1 rounded-full ${
+                      (jdResult.match_score ?? 0) >= 70 ? 'bg-green-100 text-green-700' : (jdResult.match_score ?? 0) >= 40 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
+                    }`}>
+                      {jdResult.match_score ?? 0}%
+                    </span>
+                  </div>
+
+                  {Array.isArray(jdResult.matched_keywords) && jdResult.matched_keywords.length > 0 && (
+                    <div>
+                      <p className="text-[10px] font-bold text-green-700 uppercase tracking-wide mb-1.5">Matched Keywords</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {jdResult.matched_keywords.map((k: string, i: number) => (
+                          <span key={i} className="px-2 py-1 rounded-full bg-green-50 border border-green-200 text-green-700 text-[10px] font-semibold">{k}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(jdResult.missing_keywords) && jdResult.missing_keywords.length > 0 && (
+                    <div>
+                      <p className="text-[10px] font-bold text-amber-700 uppercase tracking-wide mb-1.5">Missing Keywords</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {jdResult.missing_keywords.map((k: string, i: number) => (
+                          <span key={i} className="px-2 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-semibold">{k}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(jdResult.suggestions) && jdResult.suggestions.length > 0 && (
+                    <div className="bg-white/70 border border-indigo-100 rounded-xl p-3">
+                      <p className="text-[10px] font-bold text-indigo-700 uppercase tracking-wide mb-1.5">Suggestions</p>
+                      <ul className="space-y-1">
+                        {jdResult.suggestions.map((s: string, i: number) => (
+                          <li key={i} className="text-[11px] text-gray-600 flex gap-1.5">
+                            <FiCheckCircle size={11} className="text-indigo-500 mt-0.5 shrink-0" />
+                            {s}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {jdOptions.length > 0 && (
+                <div className="mt-4 space-y-2">
+                  <p className="text-[11px] font-bold text-gray-700 uppercase tracking-wide">
+                    Generated options ({jdOptions.length}/3 used)
+                  </p>
+                  {jdOptions.map((opt, idx) => (
+                    <div key={idx} className="border-2 border-indigo-100 bg-white/80 rounded-xl p-3 transition-all hover:border-indigo-300">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-600 text-white">
+                          Option {idx + 1}
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={() => addGeneratedBullet(opt)}
+                            className="text-[10px] font-semibold text-emerald-600 hover:underline"
+                          >
+                            Add to Profile
+                          </button>
+                          <button
+                            onClick={() => { navigator.clipboard.writeText(opt); toast.success("Copied!"); }}
+                            className="text-[10px] font-semibold text-indigo-600 hover:underline"
+                          >
+                            Copy
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-gray-600 leading-relaxed whitespace-pre-line">{opt}</p>
+                    </div>
+                  ))}
+                  {jdOptions.length < 3 && (
+                    <button
+                      onClick={handleGenerateJd}
+                      disabled={jdGenerating}
+                      className="w-full py-2 border-2 border-dashed border-indigo-300 rounded-xl text-xs font-bold text-indigo-600 hover:bg-indigo-50 hover:border-indigo-400 disabled:opacity-50 transition-all"
+                    >
+                      {jdGenerating ? "Generating..." : "+ More"}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* 9. AI Career Progression Hub */}
             <div className="bg-gradient-to-br from-purple-50 via-white to-indigo-50 rounded-2xl border border-purple-200/60 p-4 sm:p-5 shadow-sm">
@@ -690,7 +953,13 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-gray-900 font-semibold text-sm">Keyword Suggestions</h3>
                 <button
-                  onClick={() => setAppliedKeywords(new Set(keywords))}
+                  onClick={() => {
+                    setAppliedKeywords(new Set(keywords));
+                    updateResume(data => ({
+                      ...data,
+                      skills: Array.from(new Set([...data.skills, ...keywords])),
+                    }));
+                  }}
                   className={`px-3 py-1.5 text-[10px] font-semibold rounded-lg transition-all flex items-center gap-1 ${
                     appliedKeywords.size === keywords.length && keywords.length > 0
                       ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
@@ -705,11 +974,17 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
                 {keywords.map(k => (
                   <span
                     key={k}
-                    onClick={() => setAppliedKeywords(prev => {
-                      const next = new Set(prev);
-                      if (next.has(k)) next.delete(k); else next.add(k);
-                      return next;
-                    })}
+                    onClick={() => {
+                      const adding = !appliedKeywords.has(k);
+                      const next = new Set(appliedKeywords);
+                      if (adding) next.add(k); else next.delete(k);
+                      setAppliedKeywords(next);
+                      if (adding) {
+                        updateResume(data => data.skills.includes(k) ? data : ({ ...data, skills: [...data.skills, k] }));
+                      } else {
+                        updateResume(data => ({ ...data, skills: data.skills.filter(s => s !== k) }));
+                      }
+                    }}
                     className={`px-2.5 py-1 text-[10px] rounded-lg border transition-all cursor-pointer ${
                       appliedKeywords.has(k)
                         ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
@@ -763,7 +1038,16 @@ const ATSResumeAnalysis: React.FC<ATSResumeAnalysisProps> = ({ isOpen, onClose, 
                         <span className="text-gray-900 font-medium">{v.to}</span>
                       </div>
                       <button
-                        onClick={() => setAppliedUpgrades(prev => new Set(prev).add(v.from))}
+                        onClick={() => {
+                          setAppliedUpgrades(prev => new Set(prev).add(v.from));
+                          updateResume(data => ({
+                            ...data,
+                            experience: data.experience.map(e => ({
+                              ...e,
+                              description: (e.description || '').split(v.from).join(v.to),
+                            })),
+                          }));
+                        }}
                         className={`px-3 py-1 rounded-md text-[9px] font-semibold transition-colors flex items-center gap-1 flex-shrink-0 mt-0.5 ${
                           appliedUpgrades.has(v.from)
                             ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'

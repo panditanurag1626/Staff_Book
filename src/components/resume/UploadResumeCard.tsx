@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback, useEffect } from 'react';
+import React, { useRef, useState, useCallback } from 'react';
 import { FiUpload, FiRefreshCw } from 'react-icons/fi';
 import { THEME } from '../../styles/theme';
 import Card from '../shared/Card';
@@ -8,7 +8,6 @@ import toast from 'react-hot-toast';
 import axios from 'axios';
 import { extractPdfTextClient } from '@/lib/pdf/clientExtract';
 import AIModalProcessing from './AIModalProcessing';
-import ATSResumeAnalysis from './ATSResumeAnalysis';
 
 const UPLOAD_TIMEOUT = 120_000;
 
@@ -24,11 +23,6 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
   const [uploadFileName, setUploadFileName] = useState('');
   const uploadResolvedRef = useRef(false);
   const pendingUploadIdRef = useRef<string | null>(null);
-  const [showAnalysis, setShowAnalysis] = useState(false);
-  const [analysisData, setAnalysisData] = useState<any>(null);
-  const [analysisUploadId, setAnalysisUploadId] = useState('');
-  const analysisDataRef = useRef<any>(null);
-  const analysisUploadIdRef = useRef<string>('');
   const { user } = useAuth();
   const router = useRouter();
 
@@ -106,7 +100,7 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
           projects: (parsedData.projects || []).map((proj: any) => ({
             id: `${idBase}_proj_${Math.random().toString(36).slice(2, 8)}`,
             name: proj.name || proj.title || "",
-            description: proj.description || proj.summary || "",
+            description: proj.description || proj.summary || (Array.isArray(proj.highlights) ? proj.highlights.map((h: string) => String(h || '').replace(/^[-•*▸▹▪]\s*/, '').trim()).filter(Boolean).join('\n') : ""),
             highlights: Array.isArray(proj.highlights) ? proj.highlights : [],
             startDate: proj.startDate || proj.start_date || "",
             endDate: proj.endDate || proj.end_date || "",
@@ -138,7 +132,7 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
           work_experience: (parsedData.work || []).map((w: any) => ({
             job_title: w.position || '',
             company: w.name || '',
-            location: w.location || 'Remote',
+            location: w.location || '',
             duration: `${w.startDate || ''} - ${w.endDate || 'Present'}`,
             start_date: w.startDate || '',
             end_date: w.endDate || 'Present',
@@ -183,12 +177,6 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
 
         pendingUploadIdRef.current = uploadId;
         uploadResolvedRef.current = true;
-
-        // Store analysis data for the ATS analysis panel
-        analysisDataRef.current = resumeDataForBuilder;
-        analysisUploadIdRef.current = uploadId;
-        setAnalysisData(resumeDataForBuilder);
-        setAnalysisUploadId(uploadId);
       } else {
         throw new Error(data.message || "Failed to parse resume");
       }
@@ -225,23 +213,13 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
     const id = pendingUploadIdRef.current;
     if (id) {
       pendingUploadIdRef.current = null;
-      // Ensure analysis data is set from refs if state hasn't updated yet
-      if (!analysisDataRef.current) {
-        // Read from localStorage as fallback
-        const stored = localStorage.getItem(`parsedResumeData_${id}`);
-        if (stored) {
-          try {
-            const parsed = JSON.parse(stored);
-            analysisDataRef.current = parsed;
-            analysisUploadIdRef.current = id;
-            setAnalysisData(parsed);
-            setAnalysisUploadId(id);
-          } catch {}
-        }
-      }
-      setShowAnalysis(true);
+      // Move to the ATS analysis view; URL now reflects ats + upload state
+      const params = new URLSearchParams(window.location.search);
+      params.set('resumeTab', 'ats');
+      params.set('upload_id', id);
+      router.push(`${window.location.pathname}?${params.toString()}`);
     }
-  }, []);
+  }, [router]);
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -306,19 +284,6 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
         fileName={uploadFileName}
         onComplete={handleModalComplete}
       />
-
-      {showAnalysis && analysisData && (
-        <ATSResumeAnalysis
-          isOpen={showAnalysis}
-          onClose={() => {
-            setShowAnalysis(false);
-            const id = analysisUploadId;
-            if (id) navigateToBuilder(id);
-          }}
-          resumeData={analysisData}
-          uploadId={analysisUploadId}
-        />
-      )}
     </>
   );
 };

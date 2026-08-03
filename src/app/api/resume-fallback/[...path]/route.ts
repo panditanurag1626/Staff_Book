@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const RESUME_API_ORIGIN = process.env.RESUME_API_ORIGIN || "";
+const RESUME_API_ORIGIN = process.env.RESUME_API_ORIGIN || "https://resume-pro-vqfs.vercel.app";
 
 async function proxy(request: NextRequest): Promise<NextResponse> {
   if (!RESUME_API_ORIGIN) {

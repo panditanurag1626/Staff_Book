@@ -187,7 +187,7 @@ const NavbarSearch = ({ className, onClose }: NavbarSearchProps) => {
                             {tab.key === "connections" && (
                               <Link href={`/user/${item.id}`} className="flex items-center gap-3" onClick={handleItemClick}>
                                 <div className="h-8 w-8 rounded-full overflow-hidden bg-gray-200 shrink-0">
-                                  <Image src={item.picture || item.image || "/assets/images/placeholder_user.png"} alt="User" width={32} height={32} className="object-cover h-full w-full" />
+                                  <Image src={item.picture || item.image || "/images/user_profile_placeholder.jpeg"} alt="User" width={32} height={32} className="object-cover h-full w-full" />
                                 </div>
                                 <div>
                                   <h4 className="text-sm font-semibold text-gray-800 group-hover:text-primary transition-colors">{item.first_name} {item.last_name}</h4>

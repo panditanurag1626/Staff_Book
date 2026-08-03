@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, type Variants } from 'framer-motion';
 
 interface Step {
   id: string;
@@ -78,7 +78,7 @@ const AIModalProcessing: React.FC<AIModalProcessingProps> = ({ isOpen, fileName,
     visible: { opacity: 1 },
   };
 
-  const modalVariants = {
+  const modalVariants: Variants = {
     hidden: { opacity: 0, scale: 0.92, y: 20 },
     visible: {
       opacity: 1,

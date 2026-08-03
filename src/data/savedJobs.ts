@@ -26,7 +26,7 @@ export const savedJobs: SavedJob[] = [
   },
   {
     company: 'Notion',
-    logo: '/homePage/notion-logo.png',
+    logo: '/homePage/myntra.png',
     role: 'UI/UX Designer',
     location: 'Bangalore, IN',
     workMode: 'Work from office',
@@ -38,7 +38,7 @@ export const savedJobs: SavedJob[] = [
   },
   {
     company: 'Upwork',
-    logo: '/homePage/upwork-logo.png',
+    logo: '/homePage/microsoft.png',
     role: 'UI/UX Designer',
     location: 'Bangalore, IN',
     workMode: 'Work from office',
@@ -50,7 +50,7 @@ export const savedJobs: SavedJob[] = [
   },
   {
     company: 'Webflow',
-    logo: '/homePage/webflow-logo.png',
+    logo: '/homePage/webflow.png',
     role: 'UI/UX Designer',
     location: 'Bangalore, IN',
     workMode: 'Work from office',
@@ -74,7 +74,7 @@ export const savedJobs: SavedJob[] = [
   },
   {
     company: 'Notion',
-    logo: '/homePage/notion-logo.png',
+    logo: '/homePage/myntra.png',
     role: 'UI/UX Designer',
     location: 'Bangalore, IN',
     workMode: 'Work from office',
@@ -86,7 +86,7 @@ export const savedJobs: SavedJob[] = [
   },
   {
     company: 'Upwork',
-    logo: '/homePage/upwork-logo.png',
+    logo: '/homePage/microsoft.png',
     role: 'UI/UX Designer',
     location: 'Bangalore, IN',
     workMode: 'Work from office',
@@ -98,7 +98,7 @@ export const savedJobs: SavedJob[] = [
   },
   {
     company: 'Webflow',
-    logo: '/homePage/webflow-logo.png',
+    logo: '/homePage/webflow.png',
     role: 'UI/UX Designer',
     location: 'Bangalore, IN',
     workMode: 'Work from office',

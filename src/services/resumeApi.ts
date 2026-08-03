@@ -112,15 +112,33 @@ export const resumeApiClient: AxiosInstance = axios.create({
   withCredentials: false,
 });
 
-// Interceptor: handle non-JSON error responses gracefully
+// Interceptor: handle non-JSON error responses gracefully and retry once via
+// the alternate same-origin proxy when the primary `/resume-api` proxy fails
+// (e.g. edge rewrite unavailable). Keeps the app working even if one proxy path 502s.
 resumeApiClient.interceptors.response.use(
   (r) => r,
-  (error) => {
+  async (error) => {
     if (error.response && typeof error.response.data === 'string') {
       try {
         error.response.data = JSON.parse(error.response.data);
       } catch {
         // keep raw string — at least it's visible in console.error
+      }
+    }
+    const config = error.config as (typeof error.config & { _resumeRetried?: boolean }) | undefined;
+    const status = error.response?.status;
+    if (
+      config &&
+      !config._resumeRetried &&
+      config.baseURL === '/resume-api' &&
+      status >= 500
+    ) {
+      config._resumeRetried = true;
+      config.baseURL = '/api/resume-fallback';
+      try {
+        return await resumeApiClient.request(config);
+      } catch (retryError) {
+        return Promise.reject(retryError);
       }
     }
     return Promise.reject(error);
@@ -360,7 +378,7 @@ export async function matchJobDescription(
 
 /** POST /api/ai-generate-text — AI-generate achievement bullets (local route) */
 export async function aiGenerateText(
-  body: { resume: Record<string, unknown>; attempt_number?: number; job_description?: string },
+  body: { resume: Record<string, unknown>; attempt_number?: number; job_description?: string; bullet?: string },
 ): Promise<Record<string, unknown>> {
   const { data } = await axios.post('/api/ai-generate-text', body);
   return data?.data ?? data;

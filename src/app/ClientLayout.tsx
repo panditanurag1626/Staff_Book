@@ -15,7 +15,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const isMeetingPage = pathname?.startsWith("/meeting");
   const isLandingPage = pathname === "/" || pathname === "/home";
   const resumeTab = searchParams.get("resumeTab");
-  const isResumeBuilder = pathname?.startsWith("/profile/jobs") && (resumeTab === "builder" || resumeTab === "uploadBuilder");
+  const isResumeBuilder = pathname?.startsWith("/profile/jobs") && (resumeTab === "builder" || resumeTab === "uploadBuilder" || resumeTab === "ats");
 
   const hideChrome = isMeetingPage || isResumeBuilder;
 

@@ -28,14 +28,14 @@ const Networking: React.FC<NetworkingProps> = ({ onToggleSidebar }) => {
   useEffect(() => {
     if (!searchQ || searchQ.length < 3) { setSearchedPosts([]); return; }
     const timer = setTimeout(async () => {
-      try { const res = await searchPosts(searchQ); setSearchedPosts(res?.data?.data?.post?.items || []); } catch { setSearchedPosts([]); }
+      try { const res = await searchPosts(searchQ); setSearchedPosts((res as any)?.data?.data?.post?.items ?? (res as any)?.data?.items ?? []); } catch { setSearchedPosts([]); }
     }, 500);
     return () => clearTimeout(timer);
   }, [searchQ]);
 
   useEffect(() => {
     if (!singlePostId) { setSinglePost(null); return; }
-    getPost(Number(singlePostId)).then(res => setSinglePost(res?.data?.data?.post || null)).catch(() => setSinglePost(null));
+    getPost(Number(singlePostId)).then(res => setSinglePost((res as any)?.data?.data?.post ?? (res as any)?.data?.post ?? null)).catch(() => setSinglePost(null));
   }, [singlePostId]);
 
   // Fetch posts from API

@@ -88,6 +88,14 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
 
   const buildGroupedDataFromStorage = (id: string) => {
     try {
+      // Prefer the latest builder data so edits (experience, summary, etc.)
+      // are reflected in the template preview / download.
+      const builderRaw = localStorage.getItem('resume_builder_data_' + id);
+      if (builderRaw) {
+        const builder = JSON.parse(builderRaw);
+        const bd = builder?.data;
+        if (bd && bd.personal_information) return bd;
+      }
       const raw = localStorage.getItem('rawResumeData_' + id);
       if (!raw) return null;
       const response = JSON.parse(raw);
@@ -102,7 +110,7 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
       const workExp = (d.work || []).map((w: any) => ({
         job_title: w.position || '',
         company: w.name || '',
-        location: w.location || 'Remote',
+        location: w.location || '',
         duration: `${w.startDate || ''} - ${w.endDate || 'Present'}`,
         start_date: w.startDate || '',
         end_date: w.endDate || 'Present',
@@ -234,9 +242,9 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
       proj.forEach((pr: any) => {
         const name = pr.name || pr.title || '';
         const dates = [fmt(pr.start_date || pr.startDate), pr.end_date || pr.endDate || 'Present'].filter(Boolean).join(' – ');
-        const descLines = (pr.description || '').split('\n').filter(Boolean);
+        const descLines = (pr.description || '').split('\n').map(cleanLine).filter(Boolean);
         const desc = descLines.length ? descLines.map((l: string) => `<div style="font-size:11px;color:#444;margin:1px 0 1px 0">${esc(cleanLine(l))}</div>`).join('') : '';
-        const highlights = (pr.highlights||[]).map((h: string) => `<div style="font-size:11px;color:#555;margin:1px 0 1px 12px">– ${esc(cleanLine(h))}</div>`).join('');
+        const highlights = !descLines.length ? (pr.highlights||[]).map((h: string) => `<div style="font-size:11px;color:#555;margin:1px 0 1px 12px">– ${esc(cleanLine(h))}</div>`).join('') : '';
         sections.push(`<div style="margin:4px 0"><div style="font-weight:600;font-size:12px">${fmt(name)}</div><div style="color:#888;font-size:10px">${dates}</div>${desc}${highlights}</div>`);
       });
     }
@@ -386,13 +394,13 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
               <div className="p-6 border-t border-gray-100 flex flex-col sm:flex-row justify-center gap-4 bg-white">
                 <button
                   onClick={handlePreview}
-                  className="px-6 py-3 bg-white border-2 border-purple-600 text-purple-600 font-bold rounded-xl hover:bg-purple-50 transition-colors"
+                  className="px-3 py-2 bg-white border-2 border-purple-600 text-purple-600 font-bold rounded-xl hover:bg-purple-50 transition-colors"
                 >
                   Preview with Data
                 </button>
                 <button
                   onClick={handleDownload}
-                  className="px-6 py-3 bg-purple-600 text-white font-bold rounded-xl hover:bg-purple-700 transition-colors shadow-sm"
+                  className="px-3 py-2 bg-purple-600 text-white font-bold rounded-xl hover:bg-purple-700 transition-colors shadow-sm"
                 >
                   Download PDF
                 </button>
@@ -406,7 +414,7 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
                       await printTemplate(selectedTemplate.id, body);
                     } catch { toast.error('Print failed'); }
                   }}
-                  className="px-6 py-3 bg-white border-2 border-purple-600 text-purple-600 font-bold rounded-xl hover:bg-purple-50 transition-colors"
+                  className="px-3 py-2 bg-white border-2 border-purple-600 text-purple-600 font-bold rounded-xl hover:bg-purple-50 transition-colors"
                 >
                   Print
                 </button>

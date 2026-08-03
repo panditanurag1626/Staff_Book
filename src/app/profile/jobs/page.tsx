@@ -1117,7 +1117,7 @@ function JobManagementContent() {
   }, [activeTab, mode]);
 
   const resumeTab = searchParams.get("resumeTab");
-  const hideResumeSidebar = activeTab === "resume" && (resumeTab === "builder" || resumeTab === "uploadBuilder");
+  const hideResumeSidebar = activeTab === "resume" && (resumeTab === "builder" || resumeTab === "uploadBuilder" || resumeTab === "ats");
 
   return (
     <ProfileLayout showSidebar={!hideResumeSidebar} showStories={false} showJobSearchBar={false} noTopPadding={hideResumeSidebar}>

@@ -1,85 +1,75 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const API_ORIGIN = process.env.RESUME_API_ORIGIN || 'https://resume.codekrafters.co.in';
+// Server-side proxy for the Resume API. Single source of truth for how the
+// client's `/resume-api/*` calls reach the backend (avoids CORS).
+//
+// In production set the RESUME_API_ORIGIN env var (Vercel dashboard → Settings
+// → Environment Variables). The default below points at the current backend.
+const API_ORIGIN = process.env.RESUME_API_ORIGIN || 'https://resume-pro-vqfs.vercel.app';
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ path: string[] }> },
-) {
+async function proxy(request: NextRequest, params: Promise<{ path: string[] }>): Promise<NextResponse> {
   try {
     const { path } = await params;
     const pathname = '/' + path.join('/');
-    const qs = request.nextUrl.search;
-    const url = `${API_ORIGIN}${pathname}${qs}`;
+    const url = `${API_ORIGIN}${pathname}${request.nextUrl.search}`;
 
     const headers: Record<string, string> = {
       'Accept': request.headers.get('accept') || 'application/json',
     };
     const auth = request.headers.get('authorization');
     if (auth) headers['Authorization'] = auth;
-    const ct = request.headers.get('content-type');
-    if (ct) headers['Content-Type'] = ct;
 
-    const res = await fetch(url, { method: 'GET', headers });
-    const body = await res.arrayBuffer();
+    let body: BodyInit | null | undefined;
+    const contentType = request.headers.get('content-type');
+    if (contentType) headers['Content-Type'] = contentType;
 
-    return new NextResponse(body, {
-      status: res.status,
-      headers: {
-        'Content-Type': res.headers.get('content-type') || 'application/octet-stream',
-        'Access-Control-Allow-Origin': '*',
-      },
-    });
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      const rawBody = await request.arrayBuffer();
+      if (rawBody.byteLength > 0) body = rawBody;
+    }
+
+    const res = await fetch(url, { method: request.method, headers, body });
+    const resBody = await res.arrayBuffer();
+
+    const responseHeaders: Record<string, string> = {
+      'Content-Type': res.headers.get('content-type') || 'application/octet-stream',
+      'Access-Control-Allow-Origin': '*',
+    };
+    const contentLength = res.headers.get('content-length');
+    if (contentLength) responseHeaders['Content-Length'] = contentLength;
+
+    return new NextResponse(resBody, { status: res.status, headers: responseHeaders });
   } catch (err: any) {
     return NextResponse.json(
-      { error: 'Proxy error', message: err?.message },
+      {
+        error: 'Proxy error',
+        message: `Could not reach Resume API at ${API_ORIGIN}: ${err?.message || 'unknown error'}`,
+      },
       { status: 502 },
     );
   }
 }
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ path: string[] }> },
-) {
-  try {
-    const { path } = await params;
-    const pathname = '/' + path.join('/');
-    const qs = request.nextUrl.search;
-    const url = `${API_ORIGIN}${pathname}${qs}`;
+export async function GET(request: NextRequest, params: { params: Promise<{ path: string[] }> }) {
+  return proxy(request, params.params);
+}
 
-    const contentType = request.headers.get('content-type') || 'application/json';
-    const isFormData = contentType.includes('multipart/form-data');
-    const body = isFormData ? await request.formData() : await request.text();
+export async function POST(request: NextRequest, params: { params: Promise<{ path: string[] }> }) {
+  return proxy(request, params.params);
+}
 
-    const headers: Record<string, string> = {
-      'Accept': request.headers.get('accept') || 'application/json',
-    };
-    const auth = request.headers.get('authorization');
-    if (auth) headers['Authorization'] = auth;
+export async function PUT(request: NextRequest, params: { params: Promise<{ path: string[] }> }) {
+  return proxy(request, params.params);
+}
 
-    const fetchHeaders: Record<string, string> = { ...headers };
-    if (!isFormData) fetchHeaders['Content-Type'] = contentType;
+export async function PATCH(request: NextRequest, params: { params: Promise<{ path: string[] }> }) {
+  return proxy(request, params.params);
+}
 
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: fetchHeaders,
-      body: body as any,
-    });
+export async function DELETE(request: NextRequest, params: { params: Promise<{ path: string[] }> }) {
+  return proxy(request, params.params);
+}
 
-    const responseBody = await res.arrayBuffer();
-
-    return new NextResponse(responseBody, {
-      status: res.status,
-      headers: {
-        'Content-Type': res.headers.get('content-type') || 'application/octet-stream',
-        'Access-Control-Allow-Origin': '*',
-      },
-    });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: 'Proxy error', message: err?.message },
-      { status: 502 },
-    );
-  }
+export async function OPTIONS(request: NextRequest, params: { params: Promise<{ path: string[] }> }) {
+  return proxy(request, params.params);
 }
