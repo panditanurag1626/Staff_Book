@@ -60,6 +60,8 @@ export interface ResumeTemplate {
   sections: string[];
   tags: string[];
   supports_image?: boolean;
+  preview_url?: string;
+  render_url?: string;
 }
 
 export interface TemplatesResponse {
@@ -175,13 +177,13 @@ export async function uploadResume(
 }
 
 /** GET /api/resume/{uploadId} — fetch parsed raw resume data */
-export async function getResume(uploadId: string): Promise<Record<string, unknown>> {
+export async function getResume(uploadId: string): Promise<Record<string, any>> {
   const { data } = await resumeApiClient.get(`/api/resume/${uploadId}`);
   return data?.data ?? data;
 }
 
 /** GET /api/jsonresume/{uploadId} — fetch parsed resume in JSON Resume format */
-export async function getJsonResume(uploadId: string): Promise<Record<string, unknown>> {
+export async function getJsonResume(uploadId: string): Promise<Record<string, any>> {
   const { data } = await resumeApiClient.get(`/api/jsonresume/${uploadId}`);
   return data?.data ?? data;
 }
@@ -231,7 +233,7 @@ export async function renderTemplateHtml(
 export async function renderTemplate(
   templateId: number | string,
   body: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, any>> {
   const { data } = await resumeApiClient.post(
     `/api/templates/${templateId}/render`,
     body,
@@ -363,7 +365,7 @@ export function toJsonResumeFormat(custom: Record<string, any>): Record<string, 
 // ============================================================
 
 /** GET /api/schema — fetch JSON Resume schema + sample data */
-export async function fetchSchema(): Promise<Record<string, unknown>> {
+export async function fetchSchema(): Promise<Record<string, any>> {
   const { data } = await resumeApiClient.get('/api/schema');
   return data?.data ?? data;
 }
@@ -371,7 +373,7 @@ export async function fetchSchema(): Promise<Record<string, unknown>> {
 /** POST /api/jd-match — match resume against a job description */
 export async function matchJobDescription(
   body: { resume: Record<string, unknown>; job_description: string },
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, any>> {
   const { data } = await resumeApiClient.post('/api/jd-match', body);
   return data?.data ?? data;
 }
@@ -379,7 +381,7 @@ export async function matchJobDescription(
 /** POST /api/ai-generate-text — AI-generate achievement bullets (local route) */
 export async function aiGenerateText(
   body: { resume: Record<string, unknown>; attempt_number?: number; job_description?: string; bullet?: string },
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, any>> {
   const { data } = await axios.post('/api/ai-generate-text', body);
   return data?.data ?? data;
 }
@@ -387,7 +389,7 @@ export async function aiGenerateText(
 /** POST /api/ai-apply — apply all AI suggestions at once (local route) */
 export async function aiApplyAll(
   body: { resume: Record<string, unknown>; ai_analysis: Record<string, unknown> },
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, any>> {
   const { data } = await axios.post('/api/ai-apply', body);
   return data?.data ?? data;
 }
@@ -395,7 +397,7 @@ export async function aiApplyAll(
 /** POST /api/ai-apply/summary — apply summary rewrite only (local route) */
 export async function aiApplySummary(
   body: { resume: Record<string, unknown>; summary_rewrite: string },
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, any>> {
   const { data } = await axios.post('/api/ai-apply/summary', body);
   return data?.data ?? data;
 }
@@ -403,7 +405,7 @@ export async function aiApplySummary(
 /** POST /api/ai-apply/keywords — apply keyword suggestions only (local route) */
 export async function aiApplyKeywords(
   body: { resume: Record<string, unknown>; keyword_suggestions: Array<Record<string, string>> },
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, any>> {
   const { data } = await axios.post('/api/ai-apply/keywords', body);
   return data?.data ?? data;
 }
@@ -411,7 +413,7 @@ export async function aiApplyKeywords(
 /** POST /api/ai-apply/verbs — apply action verb upgrades only (local route) */
 export async function aiApplyVerbs(
   body: { resume: Record<string, unknown>; action_verb_upgrades: Array<{ from: string; to: string }> },
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, any>> {
   const { data } = await axios.post('/api/ai-apply/verbs', body);
   return data?.data ?? data;
 }

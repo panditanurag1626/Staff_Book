@@ -1,31 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
-import { resumeApiClient, templatePreviewUrl, printTemplate, downloadTemplatePdf, renderTemplateHtml, openHtmlWindow, openHtmlPrintWindow, withResumeApiBase, toJsonResumeFormat, getTemplates, getTemplate, getTemplateCategories } from '@/services/resumeApi';
+import { resumeApiClient, templatePreviewUrl, printTemplate, downloadTemplatePdf, renderTemplateHtml, openHtmlWindow, openHtmlPrintWindow, withResumeApiBase, toJsonResumeFormat, getTemplates, getTemplate, getTemplateCategories, type ResumeTemplate } from '@/services/resumeApi';
 import { FALLBACK_TEMPLATES } from '@/lib/api/templates-fallback';
 import { THEME } from '../../styles/theme';
 import Card from '../shared/Card';
 import PremiumUpgradeModal from '../shared/PremiumUpgradeModal';
 import { FiStar, FiLoader, FiCheck } from 'react-icons/fi';
 import { useAuth } from '@/context/AuthContext';
-
-interface Template {
-  id: number;
-  name: string;
-  description: string;
-  category: string;
-  is_premium: boolean;
-  preview_url: string;
-  render_url: string;
-  thumbnail: string;
-  color_scheme: {
-    primary: string;
-    secondary: string;
-    accent: string;
-    text: string;
-  };
-  slug: string;
-  tags: string[];
-}
+import toast from 'react-hot-toast';
 
 interface ResumeTemplatesProps {
   usedTemplateIds?: string[];
@@ -38,10 +20,10 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
   const uploadId = searchParams.get('upload_id') || searchParams.get('resume_id'); // Fallback if needed
   const templateIdParam = searchParams.get('template_id');
 
-  const [templates, setTemplates] = useState<Template[]>([]);
+  const [templates, setTemplates] = useState<ResumeTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<ResumeTemplate | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -68,7 +50,7 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
       .catch(() => { /* fall back to grid */ });
   }, [templates, templateIdParam]);
 
-  const handleTemplateSelect = (template: Template) => {
+  const handleTemplateSelect = (template: ResumeTemplate) => {
     if (template.is_premium && !hasPremiumAccess) {
       setShowPremiumModal(true);
       return;
@@ -311,7 +293,7 @@ const ResumeTemplates: React.FC<ResumeTemplatesProps> = ({ usedTemplateIds = [] 
         await new Promise(r => setTimeout(r, delay));
         return fetchTemplates(retries - 1);
       }
-      setTemplates(FALLBACK_TEMPLATES as any);
+      setTemplates(FALLBACK_TEMPLATES);
       setTotalCount(FALLBACK_TEMPLATES.length);
       setTotalPages(Math.max(1, Math.ceil(FALLBACK_TEMPLATES.length / TEMPLATES_PER_PAGE)));
     } finally {

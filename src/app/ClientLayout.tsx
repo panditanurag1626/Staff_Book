@@ -1,13 +1,15 @@
 "use client";
+import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/context/AuthContext";
 import MessageWidget from "@/components/shared/MessageWidget";
-import ChatbotWidget from "@/components/shared/ChatbotWidget";
 import MobileBottomNav from "@/components/MobileBottomNav";
 
-export default function ClientLayout({ children }: { children: React.ReactNode }) {
+// Reads useSearchParams() — must be inside a <Suspense> boundary for pages
+// that are statically prerendered (e.g. 404, legal pages).
+function LayoutChrome() {
   const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -17,11 +19,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const resumeTab = searchParams.get("resumeTab");
   const isResumeBuilder = pathname?.startsWith("/profile/jobs") && (resumeTab === "builder" || resumeTab === "uploadBuilder" || resumeTab === "ats");
 
-  const hideChrome = isMeetingPage || isResumeBuilder;
+  if (isMeetingPage || isResumeBuilder) return null;
 
   return (
     <>
-      {!hideChrome && !isLandingPage && <Navbar />}
+      {!isLandingPage && <Navbar />}
       {isLandingPage && (
         <div className="fixed top-0 right-0 z-50 p-4">
           <button
@@ -32,16 +34,25 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           </button>
         </div>
       )}
-      <main className={!hideChrome ? `min-h-screen ${!isLandingPage ? 'pb-[80px] lg:pb-0' : ""}` : "min-h-screen"}>
+      <Footer showMobile={isLandingPage} />
+      {!isLandingPage && <MobileBottomNav />}
+      {user && <MessageWidget />}
+    </>
+  );
+}
+
+export default function ClientLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isLandingPage = pathname === "/" || pathname === "/home";
+
+  return (
+    <>
+      <Suspense fallback={null}>
+        <LayoutChrome />
+      </Suspense>
+      <main className={`min-h-screen ${isLandingPage ? "" : "pb-[80px] lg:pb-0"}`}>
         {children}
       </main>
-      {!hideChrome && (
-        <>
-          <Footer showMobile={isLandingPage} />
-          {!isLandingPage && <MobileBottomNav />}
-          {user && <MessageWidget />}
-        </>
-      )}
     </>
   );
 }
