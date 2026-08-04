@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import axios from 'axios';
 import { extractPdfTextClient } from '@/lib/pdf/clientExtract';
 import AIModalProcessing from './AIModalProcessing';
+import AtsTipsModal from './AtsTipsModal';
 
 const UPLOAD_TIMEOUT = 120_000;
 
@@ -20,6 +21,7 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
   const [isUploading, setIsUploading] = useState(false);
   const [failedFile, setFailedFile] = useState<File | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [showAtsTips, setShowAtsTips] = useState(false);
   const [uploadFileName, setUploadFileName] = useState('');
   const uploadResolvedRef = useRef(false);
   const pendingUploadIdRef = useRef<string | null>(null);
@@ -245,7 +247,7 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
     <>
       <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" className="hidden" />
       <Card
-        className={`h-full min-h-[160px] md:min-h-[200px] border-2 border-dashed transition-all duration-300 group flex flex-col items-center justify-center gap-4 ${
+        className={`h-full min-h-[160px] md:min-h-[200px] border-2 border-dashed transition-all duration-300 group flex flex-col items-center justify-center gap-4 relative ${
           failedFile
             ? 'border-red-300 bg-red-50 cursor-pointer'
             : 'border-gray-300 hover:border-purple-400 bg-gray-50 hover:bg-white cursor-pointer'
@@ -253,6 +255,20 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
         noPadding
         onClick={handleCardClick}
       >
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setShowAtsTips(true);
+          }}
+          className="absolute top-2.5 right-2.5 z-10 w-6 h-6 rounded-full bg-gray-200 hover:bg-purple-100 hover:text-purple-600 text-gray-500 flex items-center justify-center transition-colors"
+          aria-label="ATS-friendly tips"
+          title="ATS-friendly tips"
+        >
+          <span className="text-xs font-bold italic leading-none">i</span>
+        </button>
+
         {failedFile ? (
           <>
             <div className="w-12 h-12 md:w-16 md:h-16 rounded-full bg-red-50 flex items-center justify-center shadow-sm">
@@ -283,6 +299,11 @@ const UploadResumeCard: React.FC<UploadResumeCardProps> = ({ onClick }) => {
         isOpen={showModal}
         fileName={uploadFileName}
         onComplete={handleModalComplete}
+      />
+
+      <AtsTipsModal
+        isOpen={showAtsTips}
+        onClose={() => setShowAtsTips(false)}
       />
     </>
   );
