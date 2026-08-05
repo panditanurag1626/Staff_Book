@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import {
   FiZap, FiArrowRight, FiTarget, FiEye, FiUsers,
   FiMessageCircle,
@@ -44,7 +45,7 @@ function ValueCard({ icon: Icon, title, description, delay }: { icon: React.Elem
       <div className="group relative">
         <div className="absolute inset-0 bg-gradient-to-br from-purple-600/5 to-indigo-600/5 rounded-2xl blur-xl group-hover:blur-2xl transition-all duration-500" />
         <div className="relative bg-white border border-purple-100/50 rounded-2xl p-5 hover:shadow-lg hover:shadow-purple-500/5 transition-all duration-300 hover:-translate-y-1 h-full">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center mb-3 shadow-md shadow-purple-500/20">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-500 flex items-center justify-center mb-3 shadow-md shadow-purple-500/20">
             <Icon className="w-4 h-4 text-white" />
           </div>
           <h3 className="text-base font-bold text-gray-900 mb-1.5">{title}</h3>
@@ -66,45 +67,53 @@ export default function AboutPage() {
   ]
 
   const team = [
-    { name: 'Amit Verma', role: 'Founder & CEO' },
-    { name: 'Neha Gupta', role: 'Chief Technology Officer' },
-    { name: 'Rohan Desai', role: 'VP of Product' },
-    { name: 'Sneha Reddy', role: 'Head of Design' },
-    { name: 'Arjun Nair', role: 'Chief Marketing Officer' },
-    { name: 'Priya Mehta', role: 'Head of Operations' },
+    { name: 'Amit Verma', role: 'Founder & CEO', avatar: 'https://i.pravatar.cc/100?img=11' },
+    { name: 'Neha Gupta', role: 'Chief Technology Officer', avatar: 'https://i.pravatar.cc/100?img=47' },
+    { name: 'Rohan Desai', role: 'VP of Product', avatar: 'https://i.pravatar.cc/100?img=12' },
+    { name: 'Sneha Reddy', role: 'Head of Design', avatar: 'https://i.pravatar.cc/100?img=32' },
+    { name: 'Arjun Nair', role: 'Chief Marketing Officer', avatar: 'https://i.pravatar.cc/100?img=68' },
+    { name: 'Priya Mehta', role: 'Head of Operations', avatar: 'https://i.pravatar.cc/100?img=45' },
   ]
 
   return (
     <div className="min-h-screen bg-[#f3f2ed]">
       {/* ===== 1. Hero Section ===== */}
-      <section className="relative overflow-hidden pt-24 pb-16 sm:pt-28 sm:pb-20">
-        <div className="absolute inset-0 bg-gradient-to-br from-purple-50 via-indigo-50/30 to-white" />
-        <div className="absolute top-0 -left-40 w-96 h-96 bg-purple-300/20 rounded-full blur-3xl" />
-        <div className="absolute -bottom-20 -right-40 w-96 h-96 bg-indigo-300/20 rounded-full blur-3xl" />
+      <section className="relative overflow-hidden pt-28 pb-16 sm:pt-36 sm:pb-24">
+        <div className="absolute inset-0 bg-gradient-to-br from-[#ede9fe] via-[#ddd6fe] to-[#c4b5fd]" />
+        <div className="absolute top-0 right-0 w-[500px] h-[500px] rounded-full blur-[180px]" style={{ background: "rgba(167, 139, 250, 0.25)" }} />
+        <div className="absolute -bottom-24 -left-24 w-[400px] h-[400px] rounded-full blur-[160px]" style={{ background: "rgba(196, 181, 253, 0.35)" }} />
+        <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: "linear-gradient(rgba(0,0,0,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.1) 1px, transparent 1px)", backgroundSize: "60px 60px" }} />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <FadeUp>
             <div className="text-center max-w-4xl mx-auto">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-100/80 border border-purple-200/50 text-purple-700 text-xs font-medium mb-4 backdrop-blur-sm">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/50 backdrop-blur-sm border border-purple-200/50 text-purple-700 text-xs font-medium mb-5">
                 <FiZap className="w-3 h-3" />
                 India&apos;s First AI-Powered Recruitment Platform
               </div>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 leading-[1.1] tracking-tight">
+              <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold text-[#18192B] leading-[1.05] tracking-tight">
                 Revolutionizing the Way{' '}
-                <span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-600 bg-clip-text text-transparent">
                   India Hires
                 </span>
               </h1>
-              <p className="mt-4 text-sm sm:text-base text-gray-500 max-w-2xl mx-auto leading-relaxed">
+              <p className="mt-5 text-sm sm:text-base md:text-lg text-[#18192B]/70 max-w-2xl mx-auto leading-relaxed">
                 Staff Book is a premium AI-powered recruitment, hiring, professional networking, and career platform
                 that connects employers, recruiters, and job seekers through innovative technology and real-time communication.
               </p>
-              <div className="mt-6 flex flex-wrap gap-3 justify-center">
+              <div className="mt-8 flex flex-wrap gap-3 justify-center">
                 <Link
                   href="/signup"
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:shadow-lg hover:shadow-purple-500/25 transition-all duration-300 hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:from-purple-800 hover:to-fuchsia-700 shadow-lg shadow-purple-500/30 transition-all duration-300 hover:-translate-y-0.5"
                 >
                   Get Started Free
                   <FiArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <Link
+                  href="#team"
+                  className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full text-sm font-semibold text-[#18192B] bg-white/80 border border-white/70 backdrop-blur-sm hover:bg-white hover:shadow-md transition-all duration-300"
+                >
+                  <FiUsers className="w-3.5 h-3.5" />
+                  Meet the Team
                 </Link>
               </div>
             </div>
@@ -122,9 +131,9 @@ export default function AboutPage() {
                   <FiTarget className="w-2.5 h-2.5" />
                   Our Mission
                 </div>
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900 leading-tight">
+                <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 leading-tight">
                   Empowering Every Professional to{' '}
-                  <span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-600 bg-clip-text text-transparent">
                     Find Their Purpose
                   </span>
                 </h2>
@@ -146,7 +155,7 @@ export default function AboutPage() {
                 <div className="absolute inset-0 bg-gradient-to-br from-purple-500/10 to-indigo-500/10 rounded-3xl blur-3xl" />
                 <div className="relative bg-white/80 backdrop-blur-sm border border-purple-100/50 rounded-3xl p-6 shadow-lg">
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center flex-shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-fuchsia-500 flex items-center justify-center flex-shrink-0">
                       <FiUsers className="w-4 h-4 text-white" />
                     </div>
                     <div>
@@ -154,7 +163,7 @@ export default function AboutPage() {
                       <p className="text-xs text-gray-500">Connected and growing daily</p>
                     </div>
                   </div>
-          <div className="space-y-2">
+                  <div className="space-y-2">
                     {[
                       'AI-powered job matching for precision results',
                       'Real-time chat with recruiters for faster hiring',
@@ -198,13 +207,13 @@ export default function AboutPage() {
             </FadeUp>
             <FadeUp delay={200}>
               <div className="order-1 md:order-2">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-100/80 text-indigo-700 text-xs font-semibold uppercase tracking-wider mb-4">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-fuchsia-100/80 text-fuchsia-700 text-xs font-semibold uppercase tracking-wider mb-4">
                   <FiEye className="w-2.5 h-2.5" />
                   Our Vision
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">
                   Shaping the Future of{' '}
-                  <span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-600 bg-clip-text text-transparent">
                     Work and Connection
                   </span>
                 </h2>
@@ -250,7 +259,7 @@ export default function AboutPage() {
             ].map((item, i) => (
               <FadeUp key={i} delay={i * 100}>
                 <div className="bg-white border border-purple-100/50 rounded-xl p-4 hover:shadow-lg hover:shadow-purple-500/5 transition-all duration-300 hover:-translate-y-0.5 h-full">
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center mb-2">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-fuchsia-500 flex items-center justify-center mb-2">
                     <item.icon className="w-4 h-4 text-white" />
                   </div>
                   <h3 className="text-sm font-bold text-gray-900 mb-1">{item.title}</h3>
@@ -286,7 +295,7 @@ export default function AboutPage() {
       </section>
 
       {/* ===== 10. Team Section ===== */}
-      <section className="py-12 sm:py-16">
+      <section id="team" className="py-12 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <FadeUp>
             <div className="text-center mb-8">
@@ -303,13 +312,17 @@ export default function AboutPage() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {team.map((member, i) => (
               <FadeUp key={i} delay={i * 100}>
-                <div className="group bg-white border border-purple-100/50 rounded-xl p-4 text-center hover:shadow-md hover:shadow-purple-500/5 transition-all duration-300">
-                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-purple-200 to-indigo-200 flex items-center justify-center mx-auto mb-3 shadow-md group-hover:scale-110 transition-transform duration-300">
-                    <span className="text-base font-bold text-purple-700">
-                      {member.name.split(' ').map(n => n[0]).join('')}
-                    </span>
+                <div className="group bg-white border border-purple-100/50 rounded-2xl p-5 text-center hover:shadow-lg hover:shadow-purple-500/5 transition-all duration-300 hover:-translate-y-1">
+                  <div className="w-16 h-16 rounded-full p-0.5 bg-gradient-to-br from-purple-500 to-fuchsia-500 mx-auto mb-3 group-hover:scale-105 transition-transform duration-300">
+                    <Image
+                      src={member.avatar}
+                      alt={member.name}
+                      width={64}
+                      height={64}
+                      className="w-full h-full rounded-full object-cover border-2 border-white"
+                    />
                   </div>
-                  <h3 className="text-sm font-bold text-gray-900">{member.name}</h3>
+                  <h3 className="text-sm font-bold text-gray-900 group-hover:text-purple-600 transition-colors">{member.name}</h3>
                   <p className="text-xs text-gray-500 mt-0.5">{member.role}</p>
                 </div>
               </FadeUp>
@@ -322,27 +335,27 @@ export default function AboutPage() {
       <section className="py-12 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <FadeUp>
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-purple-600 via-indigo-600 to-purple-700 p-6 sm:p-10 lg:p-12 text-center">
-              <div className="absolute top-0 -left-20 w-72 h-72 bg-white/10 rounded-full blur-3xl" />
-              <div className="absolute -bottom-20 -right-20 w-72 h-72 bg-white/10 rounded-full blur-3xl" />
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#a5b4fc] via-[#d8b4fe] to-[#a5b4fc] p-6 sm:p-10 lg:p-14 text-center">
+              <div className="absolute top-0 -right-20 w-72 h-72 bg-white/40 rounded-full blur-3xl" />
+              <div className="absolute -bottom-20 -left-20 w-72 h-72 bg-white/30 rounded-full blur-3xl" />
               <div className="relative">
-                <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-white leading-tight">
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#18192B] leading-tight">
                   Ready to Transform Your Career?
                 </h2>
-                <p className="mt-3 text-sm text-purple-200 max-w-2xl mx-auto">
+                <p className="mt-3 text-sm sm:text-base text-[#18192B]/70 max-w-2xl mx-auto">
                   Join millions of professionals and thousands of employers who trust Staff Book for their hiring and career needs.
                 </p>
-                <div className="mt-5 flex flex-wrap gap-3 justify-center">
+                <div className="mt-6 flex flex-wrap gap-3 justify-center">
                   <Link
                     href="/signup"
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold text-purple-700 bg-white hover:bg-purple-50 hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5"
+                    className="inline-flex items-center gap-1.5 px-6 py-3 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-700 hover:to-fuchsia-700 shadow-lg shadow-purple-500/30 transition-all duration-300 hover:-translate-y-0.5"
                   >
                     Get Started Free
                     <FiArrowRight className="w-3.5 h-3.5" />
                   </Link>
                   <Link
                     href="/premium-services"
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold text-white bg-white/10 border border-white/20 hover:bg-white/20 transition-all duration-300"
+                    className="inline-flex items-center gap-1.5 px-6 py-3 rounded-full text-sm font-semibold text-[#18192B] bg-white/80 border border-white/70 backdrop-blur-sm hover:bg-white transition-all duration-300"
                   >
                     View Plans
                   </Link>

@@ -4,7 +4,7 @@ import FooterContact from './footer/FooterContact';
 
 export default function Footer({ showMobile }: { showMobile?: boolean }) {
   return (
-    <footer className={`${showMobile ? '' : 'hidden lg:block'} w-full bg-[#f3f2ed] border-t border-gray-200 py-16`}>
+    <footer className={`w-full bg-[#f3f2ed] border-t border-gray-200 py-16 ${showMobile ? '' : 'pb-[100px] lg:pb-16'}`}>
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-10 lg:gap-8">
           {/* Column 1: Logo & Branding — full width on mobile */}

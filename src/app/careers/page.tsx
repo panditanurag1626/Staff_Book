@@ -96,10 +96,11 @@ export default function CareersPage() {
   return (
     <div className="min-h-screen bg-[#f3f2ed]">
       {/* 1. Hero */}
-      <section className="relative overflow-hidden pt-24 pb-16 sm:pt-28 sm:pb-20">
-        <div className="absolute inset-0 bg-gradient-to-br from-purple-50 via-indigo-50/30 to-white" />
-        <div className="absolute top-0 -left-40 w-96 h-96 bg-purple-300/20 rounded-full blur-3xl" />
-        <div className="absolute -bottom-20 -right-40 w-96 h-96 bg-indigo-300/20 rounded-full blur-3xl" />
+      <section className="relative overflow-hidden pt-28 pb-16 sm:pt-36 sm:pb-24">
+        <div className="absolute inset-0 bg-gradient-to-br from-[#ede9fe] via-[#ddd6fe] to-[#c4b5fd]" />
+        <div className="absolute top-0 right-0 w-[500px] h-[500px] rounded-full blur-[180px]" style={{ background: "rgba(167, 139, 250, 0.25)" }} />
+        <div className="absolute -bottom-24 -left-24 w-[400px] h-[400px] rounded-full blur-[160px]" style={{ background: "rgba(196, 181, 253, 0.35)" }} />
+        <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: "linear-gradient(rgba(0,0,0,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.1) 1px, transparent 1px)", backgroundSize: "60px 60px" }} />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <FadeUp>
             <div className="text-center max-w-4xl mx-auto">
@@ -107,31 +108,43 @@ export default function CareersPage() {
                 <FiZap className="w-3 h-3" />
                 Join the Team That&apos;s Transforming Hiring
               </div>
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 leading-[1.1] tracking-tight">
+              <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold text-[#18192B] leading-[1.05] tracking-tight">
                 Build the Future of{' '}
-                <span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-600 bg-clip-text text-transparent">
                   Hiring with Us
                 </span>
               </h1>
-              <p className="mt-4 text-sm sm:text-base text-gray-500 max-w-2xl mx-auto leading-relaxed">
+              <p className="mt-5 text-sm sm:text-base md:text-lg text-[#18192B]/70 max-w-2xl mx-auto leading-relaxed">
                 At Staff Book, we are building India&apos;s most advanced AI-powered recruitment platform.
                 Join a team of passionate innovators working to transform how millions of people find their dream careers.
               </p>
-              <div className="mt-6 flex flex-wrap gap-3 justify-center">
+              <div className="mt-8 flex flex-wrap gap-3 justify-center">
                 <Link
                   href="#open-positions"
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:shadow-lg hover:shadow-purple-500/25 transition-all duration-300 hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:from-purple-800 hover:to-fuchsia-700 shadow-lg shadow-purple-500/30 transition-all duration-300 hover:-translate-y-0.5"
                 >
                   View Open Positions
                   <FiArrowRight className="w-3.5 h-3.5" />
                 </Link>
                 <Link
                   href="#life-at-staffbook"
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold text-gray-700 bg-white border border-gray-200 hover:border-purple-200 hover:shadow-md hover:text-purple-700 transition-all duration-300"
+                  className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full text-sm font-semibold text-[#18192B] bg-white/80 border border-white/70 backdrop-blur-sm hover:bg-white hover:shadow-md transition-all duration-300"
                 >
                   <FiPlay className="w-3.5 h-3.5" />
                   Life at Staff Book
                 </Link>
+              </div>
+              <div className="mt-12 grid grid-cols-3 gap-3 sm:gap-4 max-w-lg mx-auto">
+                {[
+                  { value: '9+', label: 'Employee Benefits' },
+                  { value: '6', label: 'Hiring Steps' },
+                  { value: '3', label: 'Open Positions' },
+                ].map((s, i) => (
+                  <div key={i} className="bg-white/60 backdrop-blur-sm border border-white/60 rounded-2xl py-4 px-2 text-center">
+                    <p className="text-xl sm:text-2xl font-bold text-[#18192B]">{s.value}</p>
+                    <p className="text-[10px] sm:text-xs text-[#18192B]/60 mt-0.5">{s.label}</p>
+                  </div>
+                ))}
               </div>
             </div>
           </FadeUp>
@@ -188,7 +201,7 @@ export default function CareersPage() {
                 </div>
                 <h2 className="text-lg sm:text-xl font-bold text-gray-900 leading-tight">
                   A Culture of{' '}
-                  <span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-600 bg-clip-text text-transparent">
                     Innovation and Belonging
                   </span>
                 </h2>
@@ -315,7 +328,7 @@ export default function CareersPage() {
                     </div>
                     <Link
                       href="mailto:info@staffbook.in?subject=Application for role"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:shadow-md hover:shadow-purple-500/25 transition-all duration-300 flex-shrink-0 self-start sm:self-center"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:from-purple-800 hover:to-fuchsia-700 shadow-md shadow-purple-500/25 transition-all duration-300 flex-shrink-0 self-start sm:self-center"
                     >
                       Apply Now
                       <FiSend className="w-2.5 h-2.5" />
@@ -390,7 +403,7 @@ export default function CareersPage() {
                 </div>
                 <h2 className="text-lg sm:text-xl font-bold text-gray-900 leading-tight">
                   More Than a Job —{' '}
-                  <span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-600 bg-clip-text text-transparent">
                     A Place to Grow
                   </span>
                 </h2>
@@ -487,27 +500,27 @@ export default function CareersPage() {
       <section className="py-12 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <FadeUp>
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-purple-600 via-indigo-600 to-purple-700 p-6 sm:p-10 lg:p-12 text-center">
-              <div className="absolute top-0 -left-20 w-72 h-72 bg-white/10 rounded-full blur-3xl" />
-              <div className="absolute -bottom-20 -right-20 w-72 h-72 bg-white/10 rounded-full blur-3xl" />
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#a5b4fc] via-[#d8b4fe] to-[#a5b4fc] p-6 sm:p-10 lg:p-14 text-center">
+              <div className="absolute top-0 -right-20 w-72 h-72 bg-white/40 rounded-full blur-3xl" />
+              <div className="absolute -bottom-20 -left-20 w-72 h-72 bg-white/30 rounded-full blur-3xl" />
               <div className="relative">
-                <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-white leading-tight">
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#18192B] leading-tight">
                   Ready to Shape the Future of Hiring?
                 </h2>
-                <p className="mt-3 text-sm text-purple-200 max-w-2xl mx-auto">
+                <p className="mt-3 text-sm sm:text-base text-[#18192B]/70 max-w-2xl mx-auto">
                   Join Staff Book and be part of a team that is transforming how millions of people find their dream careers.
                 </p>
-                <div className="mt-5 flex flex-wrap gap-3 justify-center">
+                <div className="mt-6 flex flex-wrap gap-3 justify-center">
                   <Link
                     href="#open-positions"
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold text-purple-700 bg-white hover:bg-purple-50 hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5"
+                    className="inline-flex items-center gap-1.5 px-6 py-3 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-700 hover:to-fuchsia-700 shadow-lg shadow-purple-500/30 transition-all duration-300 hover:-translate-y-0.5"
                   >
                     View Open Positions
                     <FiArrowRight className="w-3.5 h-3.5" />
                   </Link>
                   <Link
                     href="/about"
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold text-white bg-white/10 border border-white/20 hover:bg-white/20 transition-all duration-300"
+                    className="inline-flex items-center gap-1.5 px-6 py-3 rounded-full text-sm font-semibold text-[#18192B] bg-white/80 border border-white/70 backdrop-blur-sm hover:bg-white transition-all duration-300"
                   >
                     Learn About Us
                   </Link>

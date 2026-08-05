@@ -56,6 +56,7 @@ function SignupContent() {
   }, [searchParams]);
 
   const [error, setError] = useState<string>('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showFullPolicy, setShowFullPolicy] = useState(false);
@@ -117,6 +118,10 @@ function SignupContent() {
       setError('Please enter OTP.');
       return;
     }
+    if (!/^\d{4}$/.test(otp)) {
+      setError('OTP must be a 4-digit number.');
+      return;
+    }
     setVerifyLoading(true);
     setError('');
     try {
@@ -134,6 +139,15 @@ function SignupContent() {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setFormData({ ...formData, [e.target.id]: value });
 
+    // Clear this field's error as user types
+    if (e.target.id in fieldErrors) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[e.target.id];
+        return next;
+      });
+    }
+
     // Reset professional email verification if professionalEmail changes
     if (e.target.id === 'professionalEmail') {
       setIsEmailVerified(false);
@@ -148,6 +162,13 @@ function SignupContent() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setDocumentFile(e.target.files[0]);
+      if (fieldErrors.document) {
+        setFieldErrors((prev) => {
+          const next = { ...prev };
+          delete next.document;
+          return next;
+        });
+      }
       if (error) setError('');
     }
   };
@@ -155,6 +176,7 @@ function SignupContent() {
   const handleTabChange = (type: 'job-seeker' | 'employer') => {
     setUserType(type);
     setError('');
+    setFieldErrors({});
     setShowJobSeekerVerification(false);
     setShowGstVerificationPopup(false);
   };
@@ -247,6 +269,14 @@ function SignupContent() {
       setGstError('Please fill in both GST Number and Company Name.');
       return;
     }
+    if (gstInputNumber.length !== 15) {
+      setGstError('GST Number must be exactly 15 characters.');
+      return;
+    }
+    if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstInputNumber)) {
+      setGstError('Enter a valid GST number (e.g. 22AAAAA0000A1Z5).');
+      return;
+    }
     setGstVerifyLoading(true);
     setGstError('');
     try {
@@ -278,73 +308,111 @@ function SignupContent() {
     }
   };
 
+  const validateForm = () => {
+    const errs: Record<string, string> = {};
+
+    // Names
+    if (!formData.firstName.trim()) {
+      errs.firstName = 'First name is required';
+    } else if (formData.firstName.trim().length < 2) {
+      errs.firstName = 'First name must be at least 2 characters';
+    } else if (!/^[A-Za-z][A-Za-z\s.'-]*$/.test(formData.firstName.trim())) {
+      errs.firstName = 'First name can only contain letters';
+    }
+
+    if (!formData.lastName.trim()) {
+      errs.lastName = 'Last name is required';
+    } else if (formData.lastName.trim().length < 2) {
+      errs.lastName = 'Last name must be at least 2 characters';
+    } else if (!/^[A-Za-z][A-Za-z\s.'-]*$/.test(formData.lastName.trim())) {
+      errs.lastName = 'Last name can only contain letters';
+    }
+
+    // Email
+    if (!formData.email.trim()) {
+      errs.email = 'Email is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      errs.email = 'Enter a valid email address';
+    }
+
+    // Phone (10-digit Indian mobile)
+    if (!formData.phone.trim()) {
+      errs.phone = 'Mobile number is required';
+    } else if (!/^[6-9]\d{9}$/.test(formData.phone.trim())) {
+      errs.phone = 'Enter a valid 10-digit mobile number starting with 6-9';
+    }
+
+    // Password
+    if (!formData.password) {
+      errs.password = 'Password is required';
+    } else if (formData.password.length < 8) {
+      errs.password = 'Password must be at least 8 characters';
+    } else if (!/[A-Za-z]/.test(formData.password) || !/\d/.test(formData.password)) {
+      errs.password = 'Password must contain at least one letter and one number';
+    }
+
+    // Confirm password
+    if (!formData.confirmPassword) {
+      errs.confirmPassword = 'Please confirm your password';
+    } else if (formData.confirmPassword !== formData.password) {
+      errs.confirmPassword = 'Passwords do not match';
+    }
+
+    // Employer-specific fields
+    if (userType === 'employer') {
+      if (!formData.companyName.trim()) {
+        errs.companyName = 'Company name is required';
+      }
+
+      if (!formData.designation.trim()) {
+        errs.designation = 'Designation is required';
+      }
+
+      if (!formData.professionalEmail.trim()) {
+        errs.professionalEmail = 'Work email is required';
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.professionalEmail.trim())) {
+        errs.professionalEmail = 'Enter a valid work email address';
+      } else if (!isEmailVerified) {
+        errs.professionalEmail = 'Please verify your work email first';
+      }
+
+      if (!formData.gstNumber.trim()) {
+        errs.gstNumber = 'GST number is required';
+      } else if (formData.gstNumber.length !== 15) {
+        errs.gstNumber = 'GST number must be exactly 15 characters';
+      } else if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(formData.gstNumber)) {
+        errs.gstNumber = 'Enter a valid GST number (e.g. 22AAAAA0000A1Z5)';
+      }
+
+      if (!documentFile) {
+        errs.document = 'Registration document is required';
+      } else if (documentFile.size > 10 * 1024 * 1024) {
+        errs.document = 'Document must be under 10 MB';
+      }
+    }
+
+    // Agreements
+    if (!formData.agreeToTerms) {
+      errs.agreeToTerms = 'Please accept the Terms & Conditions';
+    }
+    if (!formData.agreeToPolicy) {
+      errs.agreeToPolicy = 'Please agree to the Staffbook Policy';
+    }
+
+    return errs;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    // Common Validation
-    if (!formData.firstName || !formData.lastName || !formData.phone || !formData.password || !formData.confirmPassword) {
-      setError('Please fill in all common fields');
+    const errs = validateForm();
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      setError(Object.values(errs)[0]);
       return;
     }
-
-    // Employer Validation
-    if (userType === 'employer') {
-      if (!formData.companyName || !formData.designation) {
-        setError('Please fill in company details');
-        return;
-      }
-      if (!formData.email) {
-        setError('Email is required');
-        return;
-      }
-      if (!formData.professionalEmail) {
-        setError('Professional Email is required');
-        return;
-      }
-      if (!formData.gstNumber) {
-        setError('GST Number is required');
-        return;
-      }
-      if (formData.gstNumber.length < 15) {
-        setError('GST Number must be at least 15 characters');
-        return;
-      }
-      if (!documentFile) {
-        setError('Registration Document is required');
-        return;
-      }
-      if (!isEmailVerified) {
-        setError('Please verify your professional email.');
-        return;
-      }
-    } else {
-      // Job Seeker Validation
-      if (!formData.email) {
-        setError('Email is required');
-        return;
-      }
-    }
-
-    if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters long');
-      return;
-    }
-
-    if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
-
-    if (!formData.agreeToTerms) {
-      setError('Please agree to the Terms and Conditions');
-      return;
-    }
-
-    if (!formData.agreeToPolicy) {
-      setError('Please acknowledge that you agree with Staffbook Policy');
-      return;
-    }
+    setFieldErrors({});
 
     // Proceed to registration
     try {
@@ -380,6 +448,10 @@ function SignupContent() {
   const handleJobSeekerVerify = async () => {
     if (!otp) {
       setError('Please enter the verification code');
+      return;
+    }
+    if (!/^\d{4}$/.test(otp)) {
+      setError('Verification code must be a 4-digit number');
       return;
     }
     setVerifyLoading(true);
@@ -422,7 +494,7 @@ function SignupContent() {
   // ── GST Verification Popup ───────────────────────────────────────────────────
   if (showGstVerificationPopup) {
     return (
-      <div className="w-full max-w-md mx-auto pl-4 animate-fadeIn">
+      <div className="w-full max-w-md mx-auto px-3 sm:px-0 animate-fadeIn">
         <div className="mb-6 text-center">
           <div className="w-16 h-16 bg-purple-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <FiFileText size={32} className="text-purple-600" />
@@ -433,7 +505,7 @@ function SignupContent() {
           </p>
         </div>
 
-        <div className="space-y-5 bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+        <div className="space-y-5 bg-white rounded-2xl border border-gray-100 shadow-sm p-5 sm:p-6">
           {/* Professional Email – readonly */}
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1.5 ml-1">
@@ -515,7 +587,7 @@ function SignupContent() {
   // ── Job Seeker OTP Verification ──────────────────────────────────────────────
   if (showJobSeekerVerification) {
     return (
-      <div className="w-full max-w-md mx-auto pl-4 animate-fadeIn">
+      <div className="w-full max-w-md mx-auto px-3 sm:px-0 animate-fadeIn bg-white rounded-2xl sm:rounded-[2rem] border border-gray-100 shadow-sm p-5 sm:p-8">
         <div className="mb-6 text-center">
           <div className="w-16 h-16 bg-purple-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <FiMail size={32} className="text-purple-600" />
@@ -540,10 +612,12 @@ function SignupContent() {
               type="text"
               value={otp}
               onChange={(e) => {
-                setOtp(e.target.value);
+                setOtp(e.target.value.replace(/\D/g, '').slice(0, 4));
                 if (error) setError('');
               }}
               placeholder="Enter 4-digit code"
+              maxLength={4}
+              inputMode="numeric"
               className={`${THEME.components.input.default} w-full !text-center !text-lg !tracking-[0.5em] !font-bold !py-4`}
             />
           </div>
@@ -585,7 +659,7 @@ function SignupContent() {
   }
 
   return (
-    <div className="w-full max-w-md mx-auto bg-white p-8 sm:p-10 rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100/50">
+    <div className="w-full max-w-md mx-auto bg-white p-5 sm:p-10 rounded-3xl sm:rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100/50">
       <div className="mb-6">
         <h1 className="text-xl md:text-2xl font-bold text-black mb-2 tracking-tight">{userType === 'employer' ? "Create your employer account" : "Create your account"}</h1>
         <p className="text-gray-600 font-medium text-sm">
@@ -594,11 +668,11 @@ function SignupContent() {
       </div>
 
       {/* Modern Role Selection Cards */}
-      <div className="grid grid-cols-2 gap-4 mb-8">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 mb-8">
         <button
           type="button"
           onClick={() => handleTabChange('job-seeker')}
-          className={`relative overflow-hidden flex flex-col items-center justify-center p-5 rounded-2xl border-2 transition-all duration-300 group ${
+          className={`relative overflow-hidden flex flex-col items-center justify-center p-4 sm:p-5 rounded-2xl border-2 transition-all duration-300 group ${
             userType === 'job-seeker'
               ? 'border-purple-600 bg-purple-50 shadow-md transform scale-[1.02]'
               : 'border-gray-200 bg-white hover:border-purple-300 hover:shadow-sm'
@@ -622,7 +696,7 @@ function SignupContent() {
         <button
           type="button"
           onClick={() => handleTabChange('employer')}
-          className={`relative overflow-hidden flex flex-col items-center justify-center p-5 rounded-2xl border-2 transition-all duration-300 group ${
+          className={`relative overflow-hidden flex flex-col items-center justify-center p-4 sm:p-5 rounded-2xl border-2 transition-all duration-300 group ${
             userType === 'employer'
               ? 'border-blue-600 bg-blue-50 shadow-md transform scale-[1.02]'
               : 'border-gray-200 bg-white hover:border-blue-300 hover:shadow-sm'
@@ -644,20 +718,22 @@ function SignupContent() {
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
             {error}
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <TextInput
             id="firstName"
             label="First Name"
             placeholder="First name"
             value={formData.firstName}
             onChange={handleChange}
+            required
+            error={fieldErrors.firstName}
           />
 
           <TextInput
@@ -666,6 +742,8 @@ function SignupContent() {
             placeholder="Last name"
             value={formData.lastName}
             onChange={handleChange}
+            required
+            error={fieldErrors.lastName}
           />
         </div>
         <TextInput
@@ -675,6 +753,8 @@ function SignupContent() {
           placeholder="Enter your email"
           value={formData.email}
           onChange={handleChange}
+          required
+          error={fieldErrors.email}
         />
 
         {userType === 'employer' && (
@@ -686,6 +766,8 @@ function SignupContent() {
               placeholder="Enter your company name"
               value={formData.companyName}
               onChange={handleChange}
+              required
+              error={fieldErrors.companyName}
             />
             <TextInput
               id="designation"
@@ -693,6 +775,8 @@ function SignupContent() {
               placeholder="e.g. HR Manager"
               value={formData.designation}
               onChange={handleChange}
+              required
+              error={fieldErrors.designation}
             />
           </div>
         )}
@@ -721,7 +805,7 @@ function SignupContent() {
                     type="email"
                     value={formData.professionalEmail}
                     onChange={handleChange}
-                    className={`${THEME.components.input.default} pl-10 pr-4 !py-2.5 !bg-white ${isEmailVerified ? 'text-green-600 border-green-200 bg-green-50' : ''}`}
+                    className={`${THEME.components.input.default} pl-10 pr-4 !py-2.5 !bg-white ${isEmailVerified ? 'text-green-600 border-green-200 bg-green-50' : ''} ${fieldErrors.professionalEmail && !isEmailVerified ? '!border-red-300' : ''}`}
                     placeholder="Enter your work email address"
                     disabled={isEmailVerified || showOtpInput}
                   />
@@ -742,14 +826,18 @@ function SignupContent() {
                   </button>
                 )}
               </div>
+              {fieldErrors.professionalEmail && !isEmailVerified && (
+                <p className="text-xs text-red-600 mt-1 ml-1 font-medium">{fieldErrors.professionalEmail}</p>
+              )}
 
               {showOtpInput && !isEmailVerified && (
-                <div className="mt-2 animate-fadeIn flex gap-2 items-center">
+                <div className="mt-2 animate-fadeIn flex flex-wrap gap-2 items-center">
                   <input
                     type="text"
                     value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     maxLength={4}
+                    inputMode="numeric"
                     placeholder="OTP"
                     className={`${THEME.components.input.default} !py-2 !w-24 !text-center tracking-widest bg-white`}
                   />
@@ -786,11 +874,14 @@ function SignupContent() {
                   type="text"
                   value={formData.gstNumber}
                   onChange={(e) => setFormData({ ...formData, gstNumber: e.target.value.toUpperCase() })}
-                  className={`${THEME.components.input.default} pl-10 pr-4 !py-2.5 !bg-white`}
+                  className={`${THEME.components.input.default} pl-10 pr-4 !py-2.5 !bg-white ${fieldErrors.gstNumber ? '!border-red-300' : ''}`}
                   placeholder="22AAAAA0000A1Z5"
                   maxLength={15}
                 />
               </div>
+              {fieldErrors.gstNumber && (
+                <p className="text-xs text-red-600 mt-1 ml-1 font-medium">{fieldErrors.gstNumber}</p>
+              )}
             </div>
 
             {/* Registration Document */}
@@ -798,25 +889,27 @@ function SignupContent() {
               <label className={`block text-xs font-semibold text-gray-700 mb-1.5 ml-1`}>
                 Business Registration Document <span className="text-red-500">*</span>
               </label>
-              <div
-                className={`relative border-2 border-dashed border-gray-200 hover:border-purple-300 hover:bg-purple-50 bg-white rounded-xl p-4 text-center cursor-pointer transition-all`}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleFileChange}
-                  className="hidden"
-                  accept=".pdf,.jpg,.jpeg,.png"
-                />
-                <div className="flex flex-col items-center gap-1">
-                  <FiUpload size={18} className="text-purple-400" />
-                  <p className={`text-xs font-medium text-gray-600`}>
-                    {documentFile ? documentFile.name : 'Upload GST Certificate or Company Registration Document. Accepted formats: PDF, JPG, PNG (max 10 MB)'}
-                  </p>
+                <div className={`relative border-2 border-dashed ${fieldErrors.document ? 'border-red-300 bg-red-50/40' : 'border-gray-200 hover:border-purple-300 hover:bg-purple-50'} bg-white rounded-xl p-4 text-center cursor-pointer transition-all`}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                    className="hidden"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                  />
+                  <div className="flex flex-col items-center gap-1">
+                    <FiUpload size={18} className="text-purple-400" />
+                    <p className={`text-xs font-medium text-gray-600`}>
+                      {documentFile ? documentFile.name : 'Upload GST Certificate or Company Registration Document. Accepted formats: PDF, JPG, PNG (max 10 MB)'}
+                    </p>
+                  </div>
                 </div>
+                {fieldErrors.document && (
+                  <p className="text-xs text-red-600 mt-1 ml-1 font-medium">{fieldErrors.document}</p>
+                )}
               </div>
-            </div>
           </div>
         ) : (
           <></>
@@ -832,9 +925,12 @@ function SignupContent() {
               placeholder="Enter your number"
               value={formData.phone}
               onChange={handleChange}
-              className={`w-full pl-16 pr-5 py-3 text-gray-900 rounded-xl border-2 border-gray-200 bg-white hover:border-purple-300 focus:outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-600 text-sm font-semibold placeholder:text-gray-400 placeholder:font-normal transition-all duration-300`}
+              className={`w-full pl-16 pr-5 py-3 text-gray-900 rounded-xl border-2 bg-white hover:border-purple-300 focus:outline-none focus:ring-4 text-sm font-semibold placeholder:text-gray-400 placeholder:font-normal transition-all duration-300 ${fieldErrors.phone ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' : 'border-gray-200 focus:ring-purple-500/10 focus:border-purple-600'}`}
             />
           </div>
+          {fieldErrors.phone && (
+            <p className="text-xs text-red-600 mt-1 ml-1 font-medium">{fieldErrors.phone}</p>
+          )}
         </div>
 
         <TextInput
@@ -844,6 +940,8 @@ function SignupContent() {
           placeholder="Min. 8 characters"
           value={formData.password}
           onChange={handleChange}
+          required
+          error={fieldErrors.password}
           rightIcon={
             <button
               type="button"
@@ -862,6 +960,8 @@ function SignupContent() {
           placeholder="Re-enter password"
           value={formData.confirmPassword}
           onChange={handleChange}
+          required
+          error={fieldErrors.confirmPassword}
           rightIcon={
             <button
               type="button"
@@ -885,6 +985,9 @@ function SignupContent() {
             By signing up, you are acknowledging that you have read, understood and accept our <Link href="/terms" target="_blank" rel="noopener noreferrer" className="text-purple-600 font-medium hover:text-purple-700">Terms & Condition</Link> and <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="text-purple-600 font-medium hover:text-purple-700">Privacy Policy</Link>.
           </label>
         </div>
+        {fieldErrors.agreeToTerms && (
+          <p className="text-xs text-red-600 -mt-2 ml-1 font-medium">{fieldErrors.agreeToTerms}</p>
+        )}
 
         <div className="flex items-start gap-2">
           <input
@@ -908,6 +1011,9 @@ function SignupContent() {
             </button>
           </label>
         </div>
+        {fieldErrors.agreeToPolicy && (
+          <p className="text-xs text-red-600 -mt-2 ml-1 font-medium">{fieldErrors.agreeToPolicy}</p>
+        )}
 
         <button
           type="submit"
@@ -930,7 +1036,7 @@ function SignupContent() {
 
 export default function SignupPage() {
   return (
-    <div className={`min-h-screen ${THEME.colors.background.page} pt-24 pb-12 px-4 sm:px-6 lg:px-8`}>
+    <div className={`min-h-screen ${THEME.colors.background.page} pt-20 sm:pt-24 pb-10 sm:pb-12 px-3 sm:px-6 lg:px-8`}>
       <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-12 items-start">
         {/* Left: Form */}
         <div className="w-full flex justify-center lg:justify-end">

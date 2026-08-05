@@ -15,6 +15,7 @@ interface TextInputProps {
   className?: string;
   inputClassName?: string;
   rightIcon?: React.ReactNode;
+  error?: string;
 }
 
 const TextInput: React.FC<TextInputProps> = ({
@@ -30,6 +31,7 @@ const TextInput: React.FC<TextInputProps> = ({
   className = '',
   inputClassName = '',
   rightIcon,
+  error,
 }) => {
   return (
     <div className={`w-full ${className}`}>
@@ -47,7 +49,11 @@ const TextInput: React.FC<TextInputProps> = ({
           required={required}
           maxLength={maxLength}
           placeholder={placeholder}
-          className={`w-full px-4 py-3 text-gray-900 rounded-xl border-2 border-gray-200 bg-white hover:border-purple-300 focus:outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-600 text-sm font-semibold placeholder:text-gray-400 placeholder:font-normal transition-all duration-300 ${rightIcon ? 'pr-12' : ''} ${inputClassName}`}
+          className={`w-full px-4 py-3 text-gray-900 rounded-xl border-2 bg-white hover:border-purple-300 focus:outline-none focus:ring-4 text-sm font-semibold placeholder:text-gray-400 placeholder:font-normal transition-all duration-300 ${rightIcon ? 'pr-12' : ''} ${inputClassName} ${
+            error
+              ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10'
+              : 'border-gray-200 focus:ring-purple-500/10 focus:border-purple-600'
+          }`}
         />
         {rightIcon && (
           <div className="absolute right-4 top-1/2 -translate-y-1/2">
@@ -56,6 +62,7 @@ const TextInput: React.FC<TextInputProps> = ({
         )}
       </div>
       {helperText && <p className={`text-xs text-gray-500 mt-1 ml-1 font-medium`}>{helperText}</p>}
+      {error && <p className="text-xs text-red-600 mt-1 ml-1 font-medium">{error}</p>}
     </div>
   );
 };

@@ -204,14 +204,14 @@ const Navbar = () => {
               {path === '/signin' ? (
                 <Link
                   href="/signup"
-                  className={`${THEME.components.button.primary} w-[120px] h-[40px] !p-0 text-sm font-medium flex items-center justify-center hover:shadow-lg transition-all`}
+                  className={`${THEME.components.button.primary} w-[72px] h-[28px] !p-0 text-[11px] font-medium flex items-center justify-center hover:shadow-lg transition-all`}
                 >
                   Sign Up
                 </Link>
               ) : (
                 <Link
                   href="/signin"
-                  className={`${THEME.components.button.primary} w-[120px] h-[40px] !p-0 text-sm font-medium flex items-center justify-center hover:shadow-lg transition-all`}
+                  className={`${THEME.components.button.primary} w-[72px] h-[28px] !p-0 text-[11px] font-medium flex items-center justify-center hover:shadow-lg transition-all`}
                 >
                   Sign In
                 </Link>

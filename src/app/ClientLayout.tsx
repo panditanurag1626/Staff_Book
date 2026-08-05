@@ -30,10 +30,10 @@ function LayoutHeader() {
     <>
       {!isLandingPage && <Navbar />}
       {isLandingPage && (
-        <div className="fixed top-0 right-0 z-50 p-4">
+        <div className="fixed top-3 sm:top-4 right-3 sm:right-4 z-50">
           <button
             onClick={() => router.push('/signin')}
-            className="px-5 py-2 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-purple-700 to-purple-600 hover:from-purple-800 hover:to-purple-700 shadow-lg shadow-purple-300/30 transition-all"
+            className="px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-purple-700 to-purple-600 hover:from-purple-800 hover:to-purple-700 shadow-md shadow-purple-300/30 transition-all"
           >
             Sign In
           </button>
