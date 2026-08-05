@@ -9,6 +9,7 @@ import {
   FiCpu, FiHeart, FiStar, FiShield, FiTrendingUp,
   FiCheck, FiCompass, FiMapPin
 } from 'react-icons/fi'
+import type { IconType } from 'react-icons'
 
 function useInView(threshold = 0.15) {
   const ref = useRef<HTMLDivElement>(null)
@@ -39,7 +40,7 @@ function FadeUp({ children, className = '', delay = 0 }: { children: React.React
   )
 }
 
-function ValueCard({ icon: Icon, title, description, delay }: { icon: React.ElementType; title: string; description: string; delay: number }) {
+function ValueCard({ icon: Icon, title, description, delay }: { icon: IconType; title: string; description: string; delay: number }) {
   return (
     <FadeUp delay={delay}>
       <div className="group relative">
@@ -57,7 +58,7 @@ function ValueCard({ icon: Icon, title, description, delay }: { icon: React.Elem
 }
 
 export default function AboutPage() {
-  const values = [
+  const values: { icon: IconType; title: string; description: string }[] = [
     { icon: FiZap, title: 'Innovation', description: 'We push boundaries with AI-driven recruitment technology, constantly evolving to make hiring smarter, faster, and more intuitive for everyone.' },
     { icon: FiShield, title: 'Trust', description: 'Trust is our foundation. We ensure transparent, secure interactions between job seekers and employers, building lasting professional relationships.' },
     { icon: FiEye, title: 'Transparency', description: 'Honest communication, clear processes, and no hidden agendas. We believe in open dialogue between candidates and recruiters.' },
