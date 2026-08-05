@@ -2,7 +2,6 @@
 
 import { motion, useInView } from "framer-motion";
 import { useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -12,8 +11,10 @@ import {
 } from "react-icons/fi";
 import Tilt3D from "../components/Homepage/Tilt3D";
 import Reveal3D from "../components/Homepage/Reveal3D";
-
-const Hero3D = dynamic(() => import("../components/Homepage/Hero3D"), { ssr: false });
+import NearbySection from "../components/Homepage/NearbySection";
+import StoryReelsPostSection from "../components/Homepage/StoryReelsPostSection";
+import JobSeekerJourneySection from "../components/Homepage/JobSeekerJourneySection";
+import EmployerJourneySection from "../components/Homepage/EmployerJourneySection";
 
 const POPULAR_SEARCHES = [
   "Frontend Developer", "Data Analyst", "Digital Marketing", "HR Executive",
@@ -93,7 +94,6 @@ export default function RootPage() {
         <div className="absolute top-0 right-0 w-[600px] h-[600px] rounded-full blur-[200px]" style={{ background: "rgba(167, 139, 250, 0.25)" }} />
         <div className="absolute bottom-0 left-0 w-[500px] h-[500px] rounded-full blur-[180px]" style={{ background: "rgba(196, 181, 253, 0.2)" }} />
         <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: "linear-gradient(rgba(0,0,0,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.1) 1px, transparent 1px)", backgroundSize: "60px 60px" }} />
-        <Hero3D />
 
         <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 lg:pt-24 pb-20">
           <div className="flex flex-col lg:flex-row items-center gap-14 lg:gap-20">
@@ -109,13 +109,13 @@ export default function RootPage() {
                 <span className="text-xs font-semibold uppercase tracking-wider text-purple-700">India's First AI-Powered Job Portal</span>
               </div>
 
-              <h1 className="font-['Inter_Tight',system-ui,sans-serif] font-bold leading-[1.02] tracking-[-0.03em] text-[#1a0033]">
+              <h1 className="font-bold tracking-tight leading-[1.05] text-[#18192B]">
                 <span className="text-[clamp(2rem,6vw,3.5rem)] block">Find the job that</span>
                 <span className="text-[clamp(2rem,6vw,3.5rem)] bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-600 text-transparent bg-clip-text">fits your life</span>
-                <span className="text-[clamp(1.4rem,4vw,2.4rem)] block text-[#2d0a4e]/80 mt-2 font-semibold">real opportunities near you</span>
+                <span className="text-[clamp(1.4rem,4vw,2.4rem)] block text-[#18192B]/80 mt-2 font-semibold">real opportunities near you</span>
               </h1>
 
-              <p className="text-base md:text-lg text-[#2d0a4e]/70 mt-5 max-w-md mx-auto lg:mx-0 leading-relaxed">
+              <p className="text-base md:text-lg text-[#18192B]/70 mt-5 max-w-md mx-auto lg:mx-0 leading-relaxed">
                 StaffBook connects job seekers and recruiters directly — no middlemen, no spam. AI matching, live chat, and nearby hiring in one app.
               </p>
 
@@ -125,21 +125,21 @@ export default function RootPage() {
                 <input
                   readOnly
                   placeholder="Search jobs, skills, companies..."
-                  className="flex-1 bg-transparent outline-none text-sm text-[#1a0033] placeholder-[#7a4fb0]/50 cursor-default"
+                  className="flex-1 bg-transparent outline-none text-sm text-[#18192B] placeholder-[#7a4fb0]/50 cursor-default"
                 />
-                <span className="text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-purple-500 rounded-full px-4 py-1.5">Search</span>
+                <span className="text-xs font-semibold text-white bg-gradient-to-r from-purple-700 to-fuchsia-600 rounded-full px-4 py-1.5">Search</span>
               </div>
 
               <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 mt-8">
                 <button
                   onClick={() => router.push("/signup")}
-                  className="group w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-sm text-white bg-gradient-to-r from-purple-700 to-purple-600 hover:from-purple-800 hover:to-purple-700 shadow-lg shadow-purple-300/40 hover:shadow-xl hover:shadow-purple-300/50 transition-all duration-300 flex items-center justify-center gap-2"
+                  className="group w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-sm text-white bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:from-purple-800 hover:to-fuchsia-700 shadow-lg shadow-purple-300/40 hover:shadow-xl hover:shadow-purple-300/50 transition-all duration-300 flex items-center justify-center gap-2"
                 >
                   Get Started Free <FiArrowRight className="group-hover:translate-x-0.5 transition-transform" />
                 </button>
                 <button
                   onClick={() => router.push("/signin")}
-                  className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-sm text-purple-800 bg-white/70 backdrop-blur-sm border border-purple-200/60 hover:bg-white hover:border-purple-300 shadow-sm transition-all duration-300 flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-sm text-white bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:from-purple-800 hover:to-fuchsia-700 shadow-lg shadow-purple-300/40 transition-all duration-300 flex items-center justify-center gap-2"
                 >
                   <FiPlay className="w-4 h-4" /> Sign In
                 </button>
@@ -204,35 +204,6 @@ export default function RootPage() {
                 </div>
               </div>
 
-              {/* Floating: New job match */}
-              <motion.div
-                animate={{ y: [0, -8, 0] }}
-                transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute -left-8 sm:-left-16 lg:-left-20 top-8 hidden sm:flex items-center gap-2.5 bg-white/90 backdrop-blur-sm border border-purple-100 rounded-2xl px-3.5 py-2.5 shadow-xl shadow-purple-300/20"
-              >
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-fuchsia-500 flex items-center justify-center">
-                  <FiBriefcase className="w-4 h-4 text-white" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold text-[#1a0033] leading-tight">New Job Match</p>
-                  <p className="text-[10px] text-gray-500 leading-tight">Frontend Developer · 2 km away</p>
-                </div>
-              </motion.div>
-
-              {/* Floating: Recruiter chat */}
-              <motion.div
-                animate={{ y: [0, -6, 0] }}
-                transition={{ duration: 4, repeat: Infinity, ease: "easeInOut", delay: 0.8 }}
-                className="absolute -left-6 sm:-left-12 lg:-left-16 bottom-10 hidden sm:flex items-center gap-2.5 bg-white/90 backdrop-blur-sm border border-purple-100 rounded-2xl px-3.5 py-2.5 shadow-xl shadow-purple-300/20"
-              >
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center">
-                  <FiMessageCircle className="w-4 h-4 text-white" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold text-[#1a0033] leading-tight">Recruiter Message</p>
-                  <p className="text-[10px] text-gray-500 leading-tight">"Can we schedule an interview?"</p>
-                </div>
-              </motion.div>
               </Tilt3D>
             </motion.div>
           </div>
@@ -246,9 +217,17 @@ export default function RootPage() {
         </motion.div>
       </section>
 
+      <NearbySection />
+
+      <StoryReelsPostSection />
+
+      <JobSeekerJourneySection />
+
+      <EmployerJourneySection />
+
       {/* ===== STATS BAR ===== */}
-      <section className="w-full bg-white py-12 md:py-16">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="w-full bg-white py-12 md:py-16 min-h-screen flex flex-col justify-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
             {[
               { end: 10, suffix: "K+", label: "Active Jobs" },
@@ -301,13 +280,13 @@ export default function RootPage() {
       </section>
 
       {/* ===== HOW IT WORKS ===== */}
-      <section className="w-full bg-white py-16 md:py-24 relative overflow-hidden">
+      <section className="w-full bg-white py-16 md:py-24 min-h-screen flex flex-col justify-center relative overflow-hidden">
         <div className="absolute top-0 right-0 w-[400px] h-[400px] rounded-full blur-[160px]" style={{ background: "rgba(196, 181, 253, 0.25)" }} />
         <div className="absolute bottom-0 left-0 w-[350px] h-[350px] rounded-full blur-[140px]" style={{ background: "rgba(186, 230, 253, 0.35)" }} />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal3D className="text-center mb-14 md:mb-16">
             <span className="inline-block text-xs font-semibold uppercase tracking-widest text-purple-600 bg-purple-50 px-4 py-1.5 rounded-full mb-4">How It Works</span>
-            <h2 className="text-[24px] sm:text-[30px] md:text-[36px] font-medium text-[#101022]">
+            <h2 className="text-[24px] sm:text-[30px] md:text-[36px] font-bold tracking-tight text-[#18192B]">
               From profile to offer in <span className="bg-gradient-to-r from-purple-600 to-indigo-500 text-transparent bg-clip-text">3 simple steps</span>
             </h2>
             <p className="text-base md:text-lg text-gray-500 mt-3">Everything you need to land your next job — no guesswork.</p>
@@ -347,7 +326,7 @@ export default function RootPage() {
                         </span>
                       </div>
                       <div className="md:pt-2">
-                        <h3 className="text-lg font-bold text-[#101022]">{step.title}</h3>
+                        <h3 className="text-lg font-bold text-[#18192B]">{step.title}</h3>
                         <p className="text-sm text-gray-500 leading-relaxed mt-2 md:max-w-xs">{step.desc}</p>
                       </div>
                     </Tilt3D>
@@ -360,11 +339,11 @@ export default function RootPage() {
       </section>
 
       {/* ===== FOR SEEKERS & EMPLOYERS ===== */}
-      <section className="w-full bg-gradient-to-br from-[#f8f6ff] to-white py-16 md:py-24">
+      <section className="w-full bg-gradient-to-br from-[#f8f6ff] to-white py-16 md:py-24 min-h-screen flex flex-col justify-center">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal3D className="text-center mb-14">
             <span className="inline-block text-xs font-semibold uppercase tracking-widest text-purple-600 bg-purple-50 px-4 py-1.5 rounded-full mb-4">Built For Everyone</span>
-            <h2 className="text-[24px] sm:text-[30px] md:text-[36px] font-medium text-[#101022]">
+            <h2 className="text-[24px] sm:text-[30px] md:text-[36px] font-bold tracking-tight text-[#18192B]">
               One platform, <span className="bg-gradient-to-r from-purple-600 to-indigo-500 text-transparent bg-clip-text">two sides of hiring</span>
             </h2>
           </Reveal3D>
@@ -399,7 +378,7 @@ export default function RootPage() {
                     </div>
                     <span className="text-xs font-semibold uppercase tracking-widest text-purple-600">{aud.badge}</span>
                   </div>
-                  <h3 className="text-xl font-bold text-[#101022] mb-2">{aud.title}</h3>
+                  <h3 className="text-xl font-bold text-[#18192B] mb-2">{aud.title}</h3>
                   <p className="text-sm text-gray-500 leading-relaxed mb-6">{aud.desc}</p>
                   <ul className="space-y-3 mb-8 flex-1">
                     {aud.features.map((f) => (
@@ -413,7 +392,7 @@ export default function RootPage() {
                   </ul>
                   <button
                     onClick={() => router.push("/signup")}
-                    className={`w-full py-3 rounded-xl font-semibold text-sm text-white bg-gradient-to-r ${aud.gradient} hover:opacity-90 transition-opacity shadow-md`}
+                    className="w-full py-3 rounded-full font-semibold text-sm text-white bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:from-purple-800 hover:to-fuchsia-700 transition-all duration-300 shadow-md"
                   >
                     {aud.btn}
                   </button>
@@ -426,11 +405,11 @@ export default function RootPage() {
       </section>
 
       {/* ===== FEATURES ===== */}
-      <section className="w-full bg-gradient-to-br from-[#f8f6ff] to-white py-16 md:py-24">
+      <section className="w-full bg-gradient-to-br from-[#f8f6ff] to-white py-16 md:py-24 min-h-screen flex flex-col justify-center">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal3D className="text-center mb-14">
             <span className="inline-block text-xs font-semibold uppercase tracking-widest text-purple-600 bg-purple-50 px-4 py-1.5 rounded-full mb-4">Features</span>
-            <h2 className="text-[24px] sm:text-[30px] md:text-[36px] font-medium text-[#101022]">
+            <h2 className="text-[24px] sm:text-[30px] md:text-[36px] font-bold tracking-tight text-[#18192B]">
               Everything you need in <span className="bg-gradient-to-r from-purple-600 to-indigo-500 text-transparent bg-clip-text">one place</span>
             </h2>
             <p className="text-base md:text-lg text-gray-500 mt-3 max-w-2xl mx-auto">Modern tools designed to make job hunting and hiring effortless.</p>
@@ -452,7 +431,7 @@ export default function RootPage() {
                       <Icon className="w-5 h-5 text-white" />
                     </div>
                     <div>
-                      <h3 className="text-[15px] font-semibold text-[#101022] mb-1">{item.title}</h3>
+                      <h3 className="text-[15px] font-semibold text-[#18192B] mb-1">{item.title}</h3>
                       <p className="text-sm text-gray-500 leading-relaxed">{item.desc}</p>
                     </div>
                   </Tilt3D>
@@ -464,20 +443,20 @@ export default function RootPage() {
       </section>
 
       {/* ===== FAQ ===== */}
-      <section className="w-full bg-white py-16 md:py-24">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="w-full bg-white py-16 md:py-24 min-h-screen flex flex-col justify-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal3D className="text-center mb-12">
             <span className="inline-block text-xs font-semibold uppercase tracking-widest text-purple-600 bg-purple-50 px-4 py-1.5 rounded-full mb-4">FAQs</span>
-            <h2 className="text-[24px] sm:text-[30px] md:text-[36px] font-medium text-[#101022]">Questions? We've got answers</h2>
+            <h2 className="text-[24px] sm:text-[30px] md:text-[36px] font-bold tracking-tight text-[#18192B]">Questions? We've got answers</h2>
           </Reveal3D>
-          <div className="space-y-4">
+          <div className="max-w-3xl mx-auto space-y-4">
             {FAQS.map((f, i) => (
               <motion.div key={i} initial={{ opacity: 0, y: 40, rotateX: 30, scale: 0.95 }} whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.6, ease: "easeOut" }} style={{ transformPerspective: 800 }} className="rounded-2xl border border-gray-100 bg-[#f8f6ff]/60 overflow-hidden">
                 <button
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
                   className="w-full flex items-center justify-between gap-4 px-6 py-5 text-left"
                 >
-                  <span className="text-[15px] font-semibold text-[#101022]">{f.q}</span>
+                  <span className="text-[15px] font-semibold text-[#18192B]">{f.q}</span>
                   <span className={`shrink-0 w-7 h-7 rounded-full bg-purple-100 flex items-center justify-center transition-transform duration-300 ${openFaq === i ? "rotate-180" : ""}`}>
                     <FiChevronDown className="w-4 h-4 text-purple-600" />
                   </span>
@@ -494,10 +473,10 @@ export default function RootPage() {
       </section>
 
       {/* ===== CTA ===== */}
-      <section className="w-full bg-gradient-to-br from-[#a5b4fc] via-[#d8b4fe] to-[#a5b4fc] py-12 md:py-16 relative overflow-hidden">
+      <section className="w-full bg-gradient-to-br from-[#a5b4fc] via-[#d8b4fe] to-[#a5b4fc] py-12 md:py-16 min-h-screen flex flex-col justify-center relative overflow-hidden">
         <div className="absolute top-0 right-0 w-[500px] h-[500px] rounded-full blur-[200px]" style={{ background: "rgba(255,255,255,0.35)" }} />
         <div className="absolute bottom-0 left-0 w-[400px] h-[400px] rounded-full blur-[180px]" style={{ background: "rgba(167, 139, 250, 0.3)" }} />
-        <div className="relative max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <motion.div initial={{ opacity: 0, y: 60, rotateX: 25, scale: 0.9 }} whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }} viewport={{ once: true }} transition={{ duration: 0.8, ease: "easeOut" }} style={{ transformPerspective: 900 }}>
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-purple-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-purple-500/30 mb-6">
               <FiHeart className="w-7 h-7 text-white" />
@@ -507,13 +486,13 @@ export default function RootPage() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-8">
               <button
                 onClick={() => router.push("/signup")}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-sm text-white bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-700 hover:to-fuchsia-700 shadow-lg shadow-purple-500/30 hover:shadow-xl transition-all"
+                className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-sm text-white bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:from-purple-800 hover:to-fuchsia-700 shadow-lg shadow-purple-500/30 hover:shadow-xl transition-all"
               >
                 Create Your Free Account
               </button>
               <button
                 onClick={() => router.push("/signin")}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-sm text-[#18192B] bg-white/80 border border-white/70 backdrop-blur-sm hover:bg-white transition-all"
+                className="w-full sm:w-auto px-8 py-3.5 rounded-full font-semibold text-sm text-white bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:from-purple-800 hover:to-fuchsia-700 shadow-lg shadow-purple-500/30 hover:shadow-xl transition-all"
               >
                 Sign In
               </button>

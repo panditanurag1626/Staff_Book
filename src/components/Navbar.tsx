@@ -83,12 +83,12 @@ const Navbar = () => {
 
   return (
     <>
-      <div className={`w-full h-[70px] fixed top-0 z-[100] ${path === '/' ? 'bg-transparent text-white' : 'bg-white'} border-x-0 border-y-0 rounded-none transition-all duration-300`}>
+      <div className={`w-full h-[70px] fixed top-0 z-[100] bg-white border-x-0 border-y-0 rounded-none transition-all duration-300`}>
         <div className="w-full max-w-7xl mx-auto h-full flex items-center px-4 sm:px-6 lg:px-8">
 
           {/* Logo */}
           <div className="flex h-full items-center justify-center w-8 lg:w-10 shrink-0">
-            <Link href="/networking" className="cursor-pointer">
+            <Link href={path === '/' ? '/' : '/networking'} className="cursor-pointer">
               <Image
                 src="/logoHalf.jpeg"
                 alt="Staff Book"

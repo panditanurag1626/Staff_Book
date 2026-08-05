@@ -1,6 +1,6 @@
 "use client";
 import { Suspense } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/context/AuthContext";
@@ -21,26 +21,11 @@ function useChromeState() {
 }
 
 function LayoutHeader() {
-  const { hideChrome, isLandingPage } = useChromeState();
-  const router = useRouter();
+  const { hideChrome } = useChromeState();
 
   if (hideChrome) return null;
 
-  return (
-    <>
-      {!isLandingPage && <Navbar />}
-      {isLandingPage && (
-        <div className="fixed top-3 sm:top-4 right-3 sm:right-4 z-50">
-          <button
-            onClick={() => router.push('/signin')}
-            className="px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-purple-700 to-purple-600 hover:from-purple-800 hover:to-purple-700 shadow-md shadow-purple-300/30 transition-all"
-          >
-            Sign In
-          </button>
-        </div>
-      )}
-    </>
-  );
+  return <Navbar />;
 }
 
 function LayoutFooter() {
