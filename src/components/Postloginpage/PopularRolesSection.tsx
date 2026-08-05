@@ -4,7 +4,8 @@ import { SITE_CONFIG } from '../../constants/siteconfig';
 import CategoryCard from '../shared/CategoryCard';
 import SeeAllButton from '../shared/SeeAllButton';
 import { Megaphone, Users, Code, Monitor, BarChart, BookOpen, Briefcase, Headphones } from 'lucide-react';
-const iconMap: Record<string, React.ElementType> = {
+import type { LucideIcon } from 'lucide-react';
+const iconMap: Record<string, LucideIcon> = {
   Megaphone: Megaphone,
   Users: Users,
   Code: Code,

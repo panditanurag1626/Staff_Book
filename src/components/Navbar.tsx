@@ -375,7 +375,7 @@ export const NavbarIconButton = ({
     mobile: isMobile,
     badgeColor
   }: {
-    icon: any,
+    icon: React.ComponentType<{ size?: number; className?: string }>,
     label: string,
     onClick?: () => void,
     count?: number | string,

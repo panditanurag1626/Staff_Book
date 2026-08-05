@@ -1,3 +1,5 @@
+import type { IconType } from 'react-icons';
+
 export interface PersonalInfo {
   personal: string;
   dob: string;
@@ -117,5 +119,5 @@ export interface ProfileCompletion {
 export interface ProfilePerformanceStat {
   label: string;
   value: number;
-  icon: React.FC<React.SVGProps<SVGSVGElement>>;
+  icon: IconType;
 } 

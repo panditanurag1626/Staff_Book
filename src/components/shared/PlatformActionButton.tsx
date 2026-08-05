@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { FiLoader } from 'react-icons/fi';
+import type { IconType } from 'react-icons';
 
 interface PlatformActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  icon?: React.ElementType;
+  icon?: IconType;
   label?: string;
   isLoading?: boolean;
   size?: 'sm' | 'md' | 'lg' | 'compact' | 'minimal';

@@ -3,9 +3,10 @@
 
 import React from 'react';
 import Card from './Card';
+import type { LucideIcon } from 'lucide-react';
 
 interface CategoryCardProps {
-  icon: React.ElementType;
+  icon: LucideIcon;
   title: string;
   jobs: string;
   className?: string;

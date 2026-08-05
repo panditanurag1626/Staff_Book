@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { THEME } from '@/styles/theme';
 import { FiPhone, FiMail, FiXCircle, FiCheck, FiChevronDown, FiChevronUp, FiBookmark, FiMessageCircle, FiMapPin, FiLoader, FiUserPlus, FiMoreVertical, FiClock } from 'react-icons/fi';
+import type { IconType } from 'react-icons';
 import { jobService } from '@/lib/api/services/jobService';
 
 export interface TimelineEvent {
@@ -107,7 +108,7 @@ const AppliedJobCard: React.FC<AppliedJobProps> = ({
     : null;
   const nameInitial = (recruiter.name || '?').charAt(0);
 
-  const dropdownActions: { icon: React.ElementType; label: string; onClick: (e: React.MouseEvent) => void; disabled?: boolean }[] = [];
+  const dropdownActions: { icon: IconType; label: string; onClick: (e: React.MouseEvent) => void; disabled?: boolean }[] = [];
 
   if (onSave) {
     dropdownActions.push({

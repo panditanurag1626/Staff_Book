@@ -1,5 +1,7 @@
+import type { LucideIcon } from 'lucide-react';
+
 export interface Category {
   title: string;
   jobs: string;
-  icon: React.ElementType;
+  icon: LucideIcon;
 } 

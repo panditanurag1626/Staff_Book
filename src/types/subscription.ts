@@ -1,4 +1,4 @@
-import { ElementType } from 'react';
+import type { IconType } from 'react-icons';
 
 export type BillingCycle = 'monthly' | 'yearly';
 export type PlanId = 'free' | 'professional' | 'enterprise' | '';
@@ -21,7 +21,7 @@ export interface PricingPlan {
   description: string;
   popular: boolean;
   features: PricingFeatures;
-  icon: ElementType; // React Icon component
+  icon: IconType; // React Icon component
   gradient: string;
   savings?: PlanSavings;
   basePrice?: string;

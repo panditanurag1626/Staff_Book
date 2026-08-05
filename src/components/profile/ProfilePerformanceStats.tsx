@@ -10,10 +10,11 @@ import contactViewedIcon from '../svgs/ContactViewedIcon';
 import { THEME } from '../../styles/theme';
 import Card from '../shared/Card';
 import { FiTrendingUp, FiEye, FiSearch, FiUsers, FiActivity } from 'react-icons/fi';
+import type { IconType } from 'react-icons';
 
 // Mapping icons for the new analytics
 // Using React Icons for consistency and modern look if SVGs are missing or inconsistent
-const icons: Record<string, React.ElementType> = {
+const icons: Record<string, IconType> = {
   'Profile Views': FiEye,
   'Search Appearances': FiSearch,
   'Connections': FiUsers,

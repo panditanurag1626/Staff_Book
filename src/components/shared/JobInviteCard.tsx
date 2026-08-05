@@ -5,6 +5,7 @@ import {
   FiMessageCircle, FiCheck, FiSend, FiMail, FiPhone, FiCalendar,
   FiMoreVertical, FiClock
 } from 'react-icons/fi';
+import type { IconType } from 'react-icons';
 import PlatformActionButton from './PlatformActionButton';
 import { useRouter } from 'next/navigation';
 import { FaRupeeSign, FaStar } from 'react-icons/fa';
@@ -107,7 +108,7 @@ const JobInviteCard: React.FC<JobInviteCardProps> = ({
     }
   };
 
-  const dropdownActions: { icon: React.ElementType; label: string; onClick: (e: React.MouseEvent) => void; disabled?: boolean }[] = [];
+  const dropdownActions: { icon: IconType; label: string; onClick: (e: React.MouseEvent) => void; disabled?: boolean }[] = [];
 
   if (onSave) {
     dropdownActions.push({

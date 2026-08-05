@@ -11,6 +11,7 @@ import {
   FiXCircle, FiClock, FiArrowRight, FiTrendingUp, FiUsers, FiBriefcase
 } from 'react-icons/fi';
 import { FaCrown, FaRocket } from 'react-icons/fa';
+import type { IconType } from 'react-icons';
 
 interface PaymentDetails {
   orderId: string;
@@ -26,14 +27,14 @@ interface PaymentDetails {
   rawResponse?: any;
 }
 
-const FEATURE_ICONS: Record<string, React.ElementType> = {
+const FEATURE_ICONS: Record<string, IconType> = {
   'Job Posting': FiBriefcase,
   'Connection': FiUsers,
   'Contact': FiStar,
   'Premium': FaCrown,
 };
 
-function getPlanIcon(planName: string): React.ElementType {
+function getPlanIcon(planName: string): IconType {
   const name = planName.toLowerCase();
   if (name.includes('free')) return FiStar;
   if (name.includes('profession') || name.includes('pro')) return FiZap;
